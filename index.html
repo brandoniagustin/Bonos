@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script>(function(){var t="noche";try{t=localStorage.getItem("tema")||"noche"}catch(e){}var r=document.documentElement;r.setAttribute("data-tema",t);r.setAttribute("data-theme",t==="dia"?"light":"dark")})()</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonos soberanos y riesgo país · @brandoniagustin</title>
+<style>
+  :root{--bg:#0d1117;--panel:#151b23;--panel2:#1b222c;--line:#2a333f;--txt:#e6edf3;--mut:#8b97a6;--up:#2fbf71;--down:#f0616d;--acc:#d6a84b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+  main{padding:20px 28px 10px;display:flex;flex-direction:column;gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+  .card h2{margin:0 0 4px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:700}
+  .card .bajada{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--mut)}
+  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .kpi .n{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt)}
+  .kpi .s{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi .v{font-size:26px;font-weight:800;margin-top:6px}
+  .kpi .d{font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:6px}
+  .kpi svg{width:100%;height:34px;display:block;margin-top:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+  .chip{font:inherit;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .chip.on{color:var(--txt);border-color:var(--line2);background:var(--chip)}
+  .chip.per.on{background:var(--acc);color:#0b1220;border-color:var(--acc)}
+  .sep{flex:1}
+  .graf{position:relative}
+  .graf svg{width:100%;height:auto;display:block}
+  .tip{position:absolute;pointer-events:none;background:var(--tip);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;white-space:nowrap;display:none;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  .tip b{display:block;margin-bottom:3px}
+  .tip span{display:flex;justify-content:space-between;gap:14px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{color:var(--mut);font-weight:600;font-size:12px;text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:7px 10px;border-bottom:1px solid var(--row);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td:first-child{white-space:normal}
+  td small{color:var(--mut)}
+  tr.grupo td{color:var(--acc);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding-top:14px;border-bottom:1px solid var(--line)}
+  tbody tr:not(.grupo):hover td{background:var(--hover)}
+  .scroll{overflow-x:auto}
+  .grid2{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:start}
+  .vacio{color:var(--mut);font-size:13px;padding:12px 0}
+  footer{color:var(--mut);font-size:12px;padding:6px 28px 28px;line-height:1.6}
+  footer .disc{margin-top:6px}
+  @media (max-width:1300px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+  @media (max-width:1000px){ main{padding:16px} .grid2{grid-template-columns:1fr} footer{padding:6px 16px 24px} }
+  @media (max-width:620px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi .v{font-size:22px} }
+</style>
+<style>
+  .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .grid2b{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start}
+  .ley{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
+  .ley.ny{background:var(--tint-usd);color:var(--t-blue2)} .ley.ar{background:var(--tint-dl);color:var(--t-gold)}
+  td.tk{font-weight:800}
+  .nota{color:var(--mut);font-size:12px;margin-top:8px;line-height:1.5}
+  @media (max-width:1300px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+  @media (max-width:1000px){ .grid2b{grid-template-columns:1fr} }
+</style>
+<style id="tema-dia-noche">
+:root{--line2:#3a4656;--row:#212935;--hover:#18202a;--track:#1f2731;--deep:#111720;--hi:#fff;--txt2:#c9d1d9;--tip:#0d1117f2;--soft:#ffffff0d;--chip:#232b36;
+ --tint-up:#1f3a2b;--tint-down:#3a1f24;--tint-usd:#123a3c;--tint-dl:#3a3018;--t-gold:#e9cf98;--t-up2:#5fd395;--t-blue2:#8fb0f5;--t-red2:#e58b89;color-scheme:dark}
+:root[data-tema=dia]{--bg:#f4f6f9;--panel:#ffffff;--panel2:#eef1f5;--line:#d9dee5;--txt:#1b2129;--mut:#5d6878;--up:#15803d;--down:#c62f3a;--acc:#b7861b;
+ --line2:#c3cad3;--row:#e6e9ee;--hover:#f0f3f7;--track:#e4e8ee;--deep:#f7f9fb;--hi:#0f1720;--txt2:#38424f;--tip:#fffffff5;--soft:#0000000a;--chip:#e9edf2;
+ --tint-up:#dcf3e4;--tint-down:#fbe1e3;--tint-usd:#d8f1f2;--tint-dl:#f6ecd2;--t-gold:#8a6414;--t-up2:#15803d;--t-blue2:#2f5fd0;--t-red2:#b4232f;color-scheme:light}
+:root[data-tema=dia] body{background:var(--bg);color:var(--txt)}
+:root[data-tema=dia] [style*="box-shadow"],:root[data-tema=dia] .tip{box-shadow:0 6px 24px rgba(20,30,45,.14)!important}
+[stroke="var(--line2)"]{stroke:var(--line2)}[stroke="var(--mut)"]{stroke:var(--mut)}[stroke="var(--row)"]{stroke:var(--row)}
+
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@1,600&family=Inter:wght@300;900&display=swap" rel="stylesheet">
+<style id="cabecera-argy">
+/* cabecera común del sitio (mismo estilo que FCI) */
+:root{--acab-hi:#fff;--acab-mut:#8b97a6;--acab-txt:#e6edf3;--acab-line:#2a333f;--acab-cel:#74acdf;--acab-sombra:0 2px 10px rgba(13,17,23,.85),0 0 2px rgba(13,17,23,.9)}
+:root[data-tema=dia]{--acab-hi:#0f1720;--acab-mut:#5d6878;--acab-txt:#1b2129;--acab-line:#d9dee5;--acab-cel:#3f7fbf;--acab-sombra:none}
+.acab{position:relative;padding:12px 28px 10px;border-bottom:1px solid var(--acab-line);text-align:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(ellipse at 50% 0%,rgba(116,172,223,.14),transparent 65%)}
+:root[data-tema=dia] .acab{background:radial-gradient(ellipse at 50% 0%,rgba(116,172,223,.22),transparent 65%)}
+.acab .acab-tit,.acab .acab-der{position:relative;z-index:1}
+.acab-tit{display:flex;flex-direction:column;align-items:center}
+.acab h1.acab-h,.acab-tit h1.acab-h{margin:0;padding:0;display:flex;flex-direction:column;align-items:center;font-weight:400;font-size:inherit;line-height:normal;letter-spacing:normal;text-transform:none;gap:0;border:0;background:none}
+.acab-h .t-k{font-family:"Crimson Text",Georgia,serif;font-style:italic;font-weight:600;font-size:18px;color:var(--acab-cel);letter-spacing:.02em;text-shadow:var(--acab-sombra)}
+.acab-h .t-m{font-family:Inter,system-ui,sans-serif;font-weight:900;font-size:34px;letter-spacing:-.01em;line-height:1.05;color:var(--acab-hi);text-shadow:var(--acab-sombra)}
+.acab-h .t-s{font-family:Inter,system-ui,sans-serif;font-weight:300;font-size:15px;letter-spacing:.5em;margin:4px 0 0 .5em;color:var(--acab-cel);text-shadow:var(--acab-sombra)}
+.acab-bandera{display:flex;width:120px;height:4px;margin-top:8px;border-radius:3px;overflow:hidden}
+.acab-bandera b{flex:1;background:#74acdf} .acab-bandera b:nth-child(2){background:#fff}
+:root[data-tema=dia] .acab-bandera b:nth-child(2){background:#e6eaf0}
+.acab-der{color:var(--acab-mut);font-size:12.5px;text-align:right;position:absolute;right:28px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.acab-der b{color:var(--acab-txt)}
+@media (max-width:1000px){ .acab{padding:8px 16px 6px} .acab-h .t-m{font-size:22px} .acab-h .t-s{font-size:11px;letter-spacing:.35em} .acab-h .t-k{font-size:14px} .acab-bandera{margin-top:5px}
+  .acab-der{position:static;transform:none;align-items:center;text-align:center;margin-top:6px} }
+</style>
+</head>
+<body>
+<div class="acab">
+  <div class="acab-tit"><h1 class="acab-h"><span class="t-k">Mercado Argy de</span><span class="t-m">BONOS</span><span class="t-s">SOBERANOS EN DÓLARES</span></h1><i class="acab-bandera"><b></b><b></b><b></b></i></div>
+  <div class="acab-der"><span>Actualizado <b id="hora">—</b></span><span>Curva de Bonares y Globales y riesgo país</span></div>
+</div>
+
+<main>
+  <div class="kpis" id="kpis"><div class="vacio">Cargando precios de BYMA…</div></div>
+
+  <div class="grid2b">
+    <section class="card">
+      <h2>Curva de rendimientos</h2>
+      <p class="bajada">TIR anual efectiva contra duration modificada, con precios en dólares MEP (especie D, 24 hs). Pasá el mouse por cada bono.</p>
+      <div class="chips" id="leyes"></div>
+      <div class="graf" id="g-curva"><svg id="svg-curva" viewBox="0 0 1000 380"></svg><div class="tip" id="tip-curva"></div></div>
+    </section>
+    <section class="card">
+      <h2>Riesgo país</h2>
+      <p class="bajada">EMBI de JP Morgan para Argentina, en puntos básicos.</p>
+      <div class="chips" id="per-rp"></div>
+      <div class="graf" id="g-rp"><svg id="svg-rp" viewBox="0 0 1000 420"></svg><div class="tip" id="tip-rp"></div></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Bonares y Globales</h2>
+    <p class="bajada">Precio por cada 100 de valor nominal original. Paridad: precio más interés corrido sobre valor técnico. TIR y duration calculadas con los flujos de cada bono.</p>
+    <div class="scroll"><table id="tabla"></table></div>
+    <p class="nota" id="nota"></p>
+  </section>
+</main>
+
+<footer>
+  Fuentes: BYMA (datos públicos, unos 20 minutos de demora) para precios de Bonares (AL) y Globales (GD) en dólares MEP; ArgentinaDatos para el riesgo país. TIR, duration y paridad son cálculo propio con las condiciones de emisión de los bonos del canje 2020 y liquidación a 24 hs.
+  <div class="disc">La información es de carácter informativo y no constituye una recomendación de inversión. · Autor: <b>@brandoniagustin</b></div>
+</footer>
+
+<script>
+// ---------- condiciones de emisión (canje 2020): amortizaciones y cupón por tramos; pagos 9 de enero y 9 de julio
+const BONOS = {
+  "29": { venc:"2029-07-09", am:[["2025-01-09","2029-07-09",10]], cup:[[null,1]] },
+  "30": { venc:"2030-07-09", am:[["2024-07-09","2024-07-09",4],["2025-01-09","2030-07-09",8]],
+          cup:[[null,0.125],["2021-07-09",0.5],["2023-07-09",0.75],["2027-07-09",1.75]] },
+  "35": { venc:"2035-07-09", am:[["2031-01-09","2035-07-09",10]],
+          cup:[[null,0.125],["2021-07-09",1.125],["2022-07-09",1.5],["2023-07-09",3.625],["2024-07-09",4.125],["2027-07-09",4.75],["2028-07-09",5]] },
+  "38": { venc:"2038-01-09", am:[["2027-07-09","2038-01-09",100/22]],
+          cup:[[null,0.125],["2021-07-09",2],["2022-07-09",3.875],["2023-07-09",4.25],["2024-07-09",5]] },
+  "41": { venc:"2041-07-09", am:[["2028-01-09","2041-07-09",100/28]],
+          cup:[[null,0.125],["2021-07-09",2.5],["2022-07-09",3.5],["2029-07-09",4.875]] },
+  "46": { venc:"2046-07-09", am:[["2025-01-09","2046-07-09",100/44]],
+          cup:[[null,0.125],["2021-07-09",1.125],["2022-07-09",1.5],["2023-07-09",3.625],["2024-07-09",4.125],["2027-07-09",4.375],["2028-07-09",5]] },
+};
+const ESPECIES = [["AL29D","29","ar"],["AL30D","30","ar"],["AL35D","35","ar"],["AE38D","38","ar"],["AL41D","41","ar"],
+                  ["GD29D","29","ny"],["GD30D","30","ny"],["GD35D","35","ny"],["GD38D","38","ny"],["GD41D","41","ny"],["GD46D","46","ny"]];
+const fechasPago = (desde, hasta) => { const out=[]; let [y,m]=[+desde.slice(0,4), +desde.slice(5,7)];
+  while(true){ const f=`${y}-${m===1?"01":"07"}-09`; if(f>hasta) break; out.push(f); if(m===1) m=7; else { m=1; y++; } } return out; };
+const tasaCup = (b, f) => { let t=b.cup[0][1]; for(const [d,r] of b.cup) if(d && f>d) t=r; return t; };
+function flujos(k, liq){
+  const b=BONOS[k], am={};
+  b.am.forEach(([d,h,v]) => fechasPago(d,h).forEach(f => am[f]=(am[f]||0)+v));
+  let res=100, prev="2020-07-09"; const cf=[];
+  for(const f of fechasPago("2021-01-09", b.venc)){
+    const c=tasaCup(b,f)/100*res/2, a=am[f]||0;
+    if(f>liq) cf.push([f, c+a, c, a]); else prev=f;
+    res-=a;
+  }
+  const resid = 100 - Object.entries(am).filter(([f])=>f<=liq).reduce((s,[,v])=>s+v,0);
+  const nx = cf[0], dd = (a,b)=>{ const [y1,m1,d1]=a.split("-").map(Number), [y2,m2,d2]=b.split("-").map(Number); return (y2-y1)*360+(m2-m1)*30+(Math.min(d2,30)-Math.min(d1,30)); };
+  const corrido = nx ? tasaCup(b, nx[0])/100*resid*dd(prev, liq)/360 : 0;
+  return {cf, resid, corrido, prox:nx, cupon:nx?tasaCup(b,nx[0]):null};
+}
+const anios = (a,b) => (new Date(b)-new Date(a))/864e5/365;
+function calcular(k, precio, liq){
+  const {cf, resid, corrido, prox, cupon} = flujos(k, liq), sucio = precio + corrido;
+  const pv = r => cf.reduce((s,[f,v]) => s + v/Math.pow(1+r, anios(liq,f)), 0);
+  let lo=-0.5, hi=3; for(let i=0;i<120;i++){ const m=(lo+hi)/2; if(pv(m)>sucio) lo=m; else hi=m; }
+  const r=(lo+hi)/2, p=pv(r), mac=cf.reduce((s,[f,v]) => s + anios(liq,f)*v/Math.pow(1+r, anios(liq,f)), 0)/p;
+  return { tir:r*100, dm:mac/(1+r), resid, corrido, paridad: sucio/(resid+corrido)*100, prox, cupon };
+}
+
+// ---------- utilidades
+const $ = s => document.querySelector(s);
+const nf = (v,d=2) => v==null||isNaN(v) ? "—" : Number(v).toLocaleString("es-AR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fd = f => f ? f.slice(8,10)+"/"+f.slice(5,7)+"/"+f.slice(0,4) : "";
+const fc = f => f ? f.slice(8,10)+"/"+f.slice(5,7) : "";
+const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const pcTxt = (v,d=2) => v==null||isNaN(v) ? '<span class="flat">—</span>' : `<span class="${v>0?"up":v<0?"down":"flat"}">${v>0?"▲":v<0?"▼":"■"} ${nf(Math.abs(v),d)}%</span>`;
+// en riesgo país, una suba es mala noticia: se pinta en rojo
+const rpTxt = v => v==null||isNaN(v) ? '<span class="flat">—</span>' : `<span class="${v<0?"up":v>0?"down":"flat"}">${v>0?"▲":v<0?"▼":"■"} ${nf(Math.abs(v),0)} pb</span>`;
+const hoyAR = () => new Date().toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"});
+function liquidacion(){ const d=new Date(hoyAR()+"T12:00:00"); do{ d.setDate(d.getDate()+1); } while(d.getDay()===0||d.getDay()===6); return d.toISOString().slice(0,10); }
+const COL = { ar:"#d6a84b", ny:"#74acdf" };
+
+let FILAS=[], RP=[], LEYES=new Set(["ar","ny"]), PER_RP=365;
+
+async function byma(){
+  const url="https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/public-bonds", out=[];
+  for(let pg=1; pg<=4; pg++){
+    const j = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({excludeZeroPxAndQty:false,T2:false,T1:true,T0:false,page_number:pg})}).then(r=>r.json());
+    out.push(...(j.data||[]));
+    if(!j.content || pg >= (j.content.page_count||1)) break;
+    if(ESPECIES.every(([s]) => out.some(x=>x.symbol===s))) break;
+  }
+  return out;
+}
+
+async function cargar(){
+  const [precios, rp] = await Promise.all([
+    byma().catch(()=>[]),
+    fetch("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais").then(r=>r.json()).catch(()=>[])
+  ]);
+  RP = (rp||[]).filter(x=>x.valor!=null).map(x=>[x.fecha.slice(0,10), +x.valor]).sort((a,b)=>a[0]<b[0]?-1:1);
+  const liq = liquidacion();
+  FILAS = ESPECIES.map(([s,k,ley]) => {
+    const q = precios.find(x=>x.symbol===s); if(!q) return null;
+    const precio = q.trade || q.closingPrice || q.previousClosingPrice; if(!precio) return null;
+    const c = calcular(k, precio, liq);
+    return { s, k, ley, precio, ant:q.previousClosingPrice, vol:q.volumeAmount, hora:q.tradeHour, ...c };
+  }).filter(Boolean);
+  if(!FILAS.length){ $("#kpis").innerHTML='<div class="vacio">No se pudieron leer los precios de BYMA. Probá de nuevo en un rato.</div>'; }
+  kpis(); chipsLey(); curva(); chipsRP(); riesgo(); tabla(liq);
+  $("#hora").textContent = new Date().toLocaleString("es-AR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Buenos_Aires"});
+}
+
+function spark(v){
+  if(v.length<2) return ""; const W=200,H=34,mn=Math.min(...v),mx=Math.max(...v),r=(mx-mn)||1;
+  const d=v.map((y,i)=>(i?"L":"M")+(i/(v.length-1)*W).toFixed(1)+" "+(3+(H-6)*(1-(y-mn)/r)).toFixed(1)).join("");
+  const col=v[v.length-1]<=v[0]?"var(--up)":"var(--down)";
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}L${W} ${H}L0 ${H}Z" fill="${col}" opacity=".12"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function kpis(){
+  let h="";
+  if(RP.length){ const u=RP[RP.length-1], a=RP[RP.length-2];
+    h += `<div class="kpi"><span class="n">Riesgo país</span><span class="s">EMBI Argentina</span><span class="v">${nf(u[1],0)} pb</span>
+      <span class="d"><span>${fc(u[0])}</span>${a?rpTxt(u[1]-a[1]):""}</span>${spark(RP.slice(-60).map(x=>x[1]))}</div>`; }
+  const k1 = (s, sub) => { const f=FILAS.find(x=>x.s===s); if(!f) return "";
+    return `<div class="kpi"><span class="n">${s.replace(/D$/,"")}</span><span class="s">${sub}</span><span class="v">${nf(f.tir)}%</span>
+      <span class="d"><span>TIR · US$ ${nf(f.precio)}</span>${f.ant?pcTxt((f.precio/f.ant-1)*100):""}</span><span class="d"><span>Duration ${nf(f.dm,1)} · paridad ${nf(f.paridad,1)}%</span></span></div>`; };
+  h += k1("GD30D","Global 2030 · ley NY") + k1("GD35D","Global 2035 · ley NY") + k1("GD41D","Global 2041 · ley NY");
+  // brecha de ley: TIR del Bonar menos la del Global de igual vencimiento, promedio
+  const pares = ["29","30","35","38","41"].map(k => { const a=FILAS.find(x=>x.k===k&&x.ley==="ar"), n=FILAS.find(x=>x.k===k&&x.ley==="ny"); return a&&n ? (a.tir-n.tir)*100 : null; }).filter(v=>v!=null);
+  if(pares.length){ const m=pares.reduce((s,v)=>s+v,0)/pares.length;
+    h += `<div class="kpi"><span class="n">Brecha de ley</span><span class="s">TIR Bonar − TIR Global</span><span class="v">${nf(m,0)} pb</span>
+      <span class="d"><span>promedio de ${pares.length} pares</span></span><span class="d"><span>Más TIR en ley local = más castigo</span></span></div>`; }
+  $("#kpis").innerHTML = h;
+}
+
+// ---------- curva TIR vs duration, con ajuste logarítmico por ley
+function chipsLey(){
+  $("#leyes").innerHTML = [["ny","Globales (ley NY)"],["ar","Bonares (ley local)"]].map(([k,t])=>`<button class="chip ${LEYES.has(k)?"on":""}" data-l="${k}"><i style="background:${COL[k]}"></i>${t}</button>`).join("");
+  $("#leyes").onclick = e => { const b=e.target.closest("[data-l]"); if(!b) return; const k=b.dataset.l; LEYES.has(k)?LEYES.delete(k):LEYES.add(k); if(!LEYES.size) LEYES.add(k); chipsLey(); curva(); };
+}
+function ajusteLog(P){ // y = a + b·ln(x)
+  const n=P.length; if(n<2) return null; const X=P.map(p=>Math.log(p.dm)), Y=P.map(p=>p.tir);
+  const mx=X.reduce((a,b)=>a+b)/n, my=Y.reduce((a,b)=>a+b)/n, sxx=X.reduce((s,x)=>s+(x-mx)**2,0); if(!sxx) return null;
+  const b=X.reduce((s,x,i)=>s+(x-mx)*(Y[i]-my),0)/sxx; return x => my + b*(Math.log(x)-mx);
+}
+function curva(){
+  const W=1000,H=380,pl=50,pr=20,pt=16,pb=40, P=FILAS.filter(f=>LEYES.has(f.ley));
+  if(!P.length){ $("#svg-curva").innerHTML=""; return; }
+  const xs=P.map(p=>p.dm), ys=P.map(p=>p.tir);
+  const x0=0, x1=Math.ceil(Math.max(...xs)+0.6), y0=Math.floor(Math.min(...ys)-1), y1=Math.ceil(Math.max(...ys)+1);
+  const X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr), Y=v=>pt+(1-(v-y0)/(y1-y0))*(H-pt-pb);
+  let g="";
+  for(let v=y0; v<=y1; v++) g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--row)"/><text x="${pl-8}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">${v}%</text>`;
+  for(let v=1; v<=x1; v++) g+=`<text x="${X(v)}" y="${H-pb+18}" font-size="12" text-anchor="middle" fill="var(--mut)">${v}</text>`;
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-4}" font-size="12" text-anchor="middle" fill="var(--mut)">Duration modificada (años)</text>`;
+  ["ny","ar"].filter(l=>LEYES.has(l)).forEach(l => { const Q=P.filter(p=>p.ley===l), f=ajusteLog(Q); if(!f) return;
+    const a=Math.min(...Q.map(p=>p.dm))*0.85, b=Math.max(...Q.map(p=>p.dm))*1.05, pts=[];
+    for(let i=0;i<=40;i++){ const x=a+(b-a)*i/40; pts.push((i?"L":"M")+X(x).toFixed(1)+","+Y(f(x)).toFixed(1)); }
+    g+=`<path d="${pts.join("")}" fill="none" stroke="${COL[l]}" stroke-width="2" opacity=".55" stroke-dasharray="6 4"/>`; });
+  P.forEach((p,i) => { g+=`<circle cx="${X(p.dm)}" cy="${Y(p.tir)}" r="6.5" fill="${COL[p.ley]}" stroke="var(--panel)" stroke-width="2" data-i="${i}"/>`
+    + `<text x="${X(p.dm)+9}" y="${Y(p.tir)+(p.ley==="ny"?14:-8)}" font-size="12" font-weight="700" fill="var(--txt)">${p.s.replace(/D$/,"")}</text>`; });
+  const svg=$("#svg-curva"), tip=$("#tip-curva"); svg.innerHTML=g;
+  svg.onmousemove = e => { const c=e.target.closest("circle"); if(!c){ tip.style.display="none"; return; } const p=P[+c.dataset.i], r=svg.getBoundingClientRect();
+    tip.innerHTML=`<b>${p.s.replace(/D$/,"")} · ${p.ley==="ny"?"ley NY":"ley local"}</b><span><span>Precio</span>US$ ${nf(p.precio)}</span><span><span>TIR</span>${nf(p.tir)}%</span><span><span>Duration</span>${nf(p.dm,2)}</span><span><span>Paridad</span>${nf(p.paridad,1)}%</span>`;
+    tip.style.display="block"; const px=(X(p.dm)/W)*r.width, py=(Y(p.tir)/H)*r.height; tip.style.left=Math.min(r.width-tip.offsetWidth-4, px+12)+"px"; tip.style.top=Math.max(0,py-tip.offsetHeight-8)+"px"; };
+  svg.onmouseleave = () => tip.style.display="none";
+}
+
+// ---------- riesgo país
+function chipsRP(){
+  $("#per-rp").innerHTML = `<span class="sep"></span>` + [[30,"1 mes"],[90,"3 meses"],[180,"6 meses"],[365,"1 año"],[730,"2 años"],[1825,"5 años"]].map(([d,t])=>`<button class="chip per ${PER_RP===d?"on":""}" data-p="${d}">${t}</button>`).join("");
+  $("#per-rp").onclick = e => { const b=e.target.closest("[data-p]"); if(!b) return; PER_RP=+b.dataset.p; chipsRP(); riesgo(); };
+}
+function riesgo(){
+  const W=1000,H=420,pl=56,pr=16,pt=14,pb=30; if(!RP.length){ $("#svg-rp").innerHTML=""; return; }
+  const fin=RP[RP.length-1][0], ini=new Date(fin); ini.setDate(ini.getDate()-PER_RP); const desde=ini.toISOString().slice(0,10);
+  const S=RP.filter(x=>x[0]>=desde); if(S.length<2){ $("#svg-rp").innerHTML=""; return; }
+  const v=S.map(x=>x[1]); let mn=Math.min(...v), mx=Math.max(...v); const pad=(mx-mn)*.08||20; mn-=pad; mx+=pad;
+  const t0=+new Date(S[0][0]), t1=+new Date(fin), X=f=>pl+(+new Date(f)-t0)/((t1-t0)||1)*(W-pl-pr), Y=y=>pt+(1-(y-mn)/(mx-mn))*(H-pt-pb);
+  const paso=[50,100,200,250,500,1000].find(p=>(mx-mn)/p<=7)||1000; let g="";
+  for(let y=Math.ceil(mn/paso)*paso; y<=mx; y+=paso) g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--row)"/><text x="${pl-8}" y="${Y(y)+4}" font-size="12" text-anchor="end" fill="var(--mut)">${nf(y,0)}</text>`;
+  const cada = PER_RP>1000?6:PER_RP>400?3:PER_RP>200?2:1, m=new Date(S[0][0]); m.setDate(1); m.setMonth(m.getMonth()+1);
+  if(PER_RP<=30){ for(let d=new Date(S[0][0]); +d<=t1; d.setDate(d.getDate()+7)){ const f=d.toISOString().slice(0,10); g+=`<text x="${X(f)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mut)">${fc(f)}</text>`; } }
+  else for(; +m<=t1; m.setMonth(m.getMonth()+cada)){ const f=m.toISOString().slice(0,10); g+=`<text x="${X(f)}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mut)">${MES[m.getMonth()]}${m.getMonth()===0||PER_RP>400?" "+f.slice(2,4):""}</text>`; }
+  const d=S.map((x,i)=>(i?"L":"M")+X(x[0]).toFixed(1)+","+Y(x[1]).toFixed(1)).join("");
+  g+=`<path d="${d}L${X(fin)},${H-pb}L${pl},${H-pb}Z" fill="#74acdf" opacity=".10"/><path d="${d}" fill="none" stroke="#74acdf" stroke-width="2.2" stroke-linejoin="round"/>`
+   + `<circle cx="${X(fin)}" cy="${Y(S[S.length-1][1])}" r="4.5" fill="#74acdf"/><line id="cruz-rp" y1="${pt}" y2="${H-pb}" stroke="var(--line2)" stroke-dasharray="3 3" style="display:none"/>`;
+  const svg=$("#svg-rp"), tip=$("#tip-rp"); svg.innerHTML=g;
+  svg.onmousemove = e => { const r=svg.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*W; if(x<pl) return;
+    const t=t0+(x-pl)/(W-pl-pr)*(t1-t0), f=new Date(t).toISOString().slice(0,10); let p=S[0]; for(const q of S){ if(q[0]<=f) p=q; else break; }
+    const c=$("#cruz-rp"); c.style.display=""; c.setAttribute("x1",X(p[0])); c.setAttribute("x2",X(p[0]));
+    tip.innerHTML=`<b>${fd(p[0])}</b><span><span>Riesgo país</span>${nf(p[1],0)} pb</span>`; tip.style.display="block";
+    tip.style.left=Math.min(r.width-tip.offsetWidth-4,(X(p[0])/W)*r.width+12)+"px"; tip.style.top="10px"; };
+  svg.onmouseleave = () => { tip.style.display="none"; const c=$("#cruz-rp"); if(c) c.style.display="none"; };
+}
+
+// ---------- tabla
+function tabla(liq){
+  const orden=["29","30","35","38","41","46"]; let h=`<thead><tr><th>Bono</th><th>Ley</th><th>Precio US$</th><th>Var. día</th><th>TIR</th><th>Duration</th><th>Paridad</th><th>Valor residual</th><th>Cupón vigente</th><th>Próximo pago</th><th>Monto operado</th></tr></thead><tbody>`;
+  orden.forEach(k => FILAS.filter(f=>f.k===k).sort((a,b)=>a.ley<b.ley?1:-1).forEach(f => {
+    h+=`<tr><td class="tk">${f.s.replace(/D$/,"")}</td><td><span class="ley ${f.ley}">${f.ley==="ny"?"NY":"Local"}</span></td><td>${nf(f.precio)}</td><td>${f.ant?pcTxt((f.precio/f.ant-1)*100):"—"}</td>
+      <td><b>${nf(f.tir)}%</b></td><td>${nf(f.dm,2)}</td><td>${nf(f.paridad,1)}%</td><td>${nf(f.resid,1)}%</td><td>${nf(f.cupon,3).replace(/0+$/,"").replace(/,$/,"")}%</td>
+      <td>${f.prox?fd(f.prox[0])+` <small>US$ ${nf(f.prox[1],2)}</small>`:"—"}</td><td><small>${f.vol?"US$ "+nf(f.vol/1e6,1)+" M":"—"}</small></td></tr>`; }));
+  $("#tabla").innerHTML = h+"</tbody>";
+  $("#nota").textContent = `Liquidación a 24 hs: ${fd(liq)}. Próximo pago por cada 100 de valor nominal original (renta más amortización).`;
+}
+
+cargar();
+window.addEventListener("resize", () => { curva(); riesgo(); });
+</script>
+<script src="/nav.js"></script>
+</body>
+</html>
