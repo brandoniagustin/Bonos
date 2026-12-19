@@ -103,6 +103,7 @@
 @media (max-width:1000px){ .acab{padding:8px 16px 6px} .acab-h .t-m{font-size:22px} .acab-h .t-s{font-size:11px;letter-spacing:.35em} .acab-h .t-k{font-size:14px} .acab-bandera{margin-top:5px}
   .acab-der{position:static;transform:none;align-items:center;text-align:center;margin-top:6px} }
 </style>
+
 </head>
 <body>
 <div class="acab">
@@ -235,11 +236,31 @@ async function byma(){
   return out;
 }
 
+// Fines de semana y feriados BYMA no tiene precios: se usa la foto del último cierre que guarda el bot del podcast
+// y, para las especies que no estén en la foto, la serie histórica diaria de BYMA.
+let FOTO = null;
+const conPrecio = q => q && (q.trade||q.closingPrice||q.previousClosingPrice) > 0;
+async function cierreAnterior(simbolos){
+  const F = await fetch("/Podcast/data/byma_cierre.json?v="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null);
+  const out = F ? [...(F.bonos||[]), ...(F.letras||[])] : [];
+  if(F) FOTO = F.fecha;
+  const hasta=Math.floor(Date.now()/1000), desde=hasta-12*86400;
+  for(const s of simbolos.filter(s=>!out.some(x=>x.symbol===s && conPrecio(x)))){
+    const j = await fetch(`${BYMA}chart/historical-series/history?symbol=${encodeURIComponent(s+" 24HS")}&resolution=D&from=${desde}&to=${hasta}`).then(r=>r.json()).catch(()=>null);
+    if(!j || j.s!=="ok" || !j.c.length) continue;
+    const n=j.c.length-1, dia=new Date(j.t[n]*1000).toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"});
+    if(!FOTO || dia>FOTO) FOTO = dia;
+    out.push({symbol:s, trade:j.c[n], closingPrice:j.c[n], previousClosingPrice:n?j.c[n-1]:null, volume:j.v[n], volumeAmount:(j.v[n]||0)*j.c[n], tradeHour:""});
+  }
+  return out;
+}
+
 async function cargar(){
-  const [precios, rp] = await Promise.all([
+  let [precios, rp] = await Promise.all([
     byma().catch(()=>[]),
     fetch("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais").then(r=>r.json()).catch(()=>[])
   ]);
+  if(!ESPECIES.some(([e])=>conPrecio(precios.find(x=>x.symbol===e)))) precios = await cierreAnterior(ESPECIES.map(([e])=>e));
   RP = (rp||[]).filter(x=>x.valor!=null).map(x=>[x.fecha.slice(0,10), +x.valor]).sort((a,b)=>a[0]<b[0]?-1:1);
   const liq = liquidacion();
   FILAS = ESPECIES.map(([s,k,ley]) => {
@@ -250,7 +271,7 @@ async function cargar(){
   }).filter(Boolean);
   if(!FILAS.length){ $("#kpis").innerHTML='<div class="vacio">No se pudieron leer los precios de BYMA. Probá de nuevo en un rato.</div>'; }
   kpis(); chipsLey(); curva(); chipsRP(); riesgo(); tabla(liq);
-  $("#hora").textContent = new Date().toLocaleString("es-AR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Buenos_Aires"});
+  $("#hora").textContent = FOTO ? "cierre del " + fc(FOTO) : new Date().toLocaleString("es-AR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Buenos_Aires"});
 }
 
 function spark(v){
@@ -368,6 +389,10 @@ async function cargarPesos(){
     fetch("/Licitaciones/data/tesoro.json?v="+Date.now()).then(r=>r.json()).catch(()=>({})),
     fetch(`${API_BCRA}30?desde=2024-01-01&hasta=${hoy}&limit=3000`).then(r=>r.json()).catch(()=>({}))
   ]);
+  if(![...letras,...bonos].some(x=>x.denominationCcy==="ARS" && conPrecio(x) && /^(S\d\d[A-Z]\d|T\d\d[A-Z]\d)$/.test(x.symbol))){   // sin precios hoy: foto del último cierre
+    const F = await fetch("/Podcast/data/byma_cierre.json?v="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null);
+    letras.length = 0; bonos.length = 0; if(F){ letras.push(...(F.letras||[])); bonos.push(...(F.bonos||[])); FOTO = FOTO || F.fecha; }
+  }
   const CER=new Map(((cerJ.results&&cerJ.results[0]&&cerJ.results[0].detalle)||[]).map(x=>[x.fecha.slice(0,10),+x.valor]));
   const cer=f=>{ const d=new Date(f+"T12:00:00"); for(let i=0;i<12;i++){ const k=d.toISOString().slice(0,10); if(CER.has(k)) return CER.get(k); d.setDate(d.getDate()-1); } return null; };
   // emisiones nuevas que figuran en los resultados de licitaciones del Tesoro (con su fecha de liquidación = emisión)
