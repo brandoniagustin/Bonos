@@ -83,6 +83,9 @@
   .grid2c{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
   .tipo{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
   .tipo.tf{background:var(--tint-up);color:var(--t-up2)} .tipo.cer{background:var(--tint-down);color:var(--t-red2)}
+  .tipo.dl{background:rgba(111,168,255,.16);color:#6fa8ff} .tipo.dual{background:rgba(201,156,242,.16);color:#c99cf2}
+  #tabla-dual td small{display:block;color:var(--mut);font-size:11px;white-space:nowrap}
+  #tabla-dual .gana{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--txt);margin-left:4px}
   @media (max-width:1000px){ .grid2c{grid-template-columns:1fr} .kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:1300px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
   @media (max-width:1000px){ .grid2b{grid-template-columns:1fr} }
@@ -128,7 +131,7 @@
 <body>
 <div class="acab">
   <div class="acab-tit"><h1 class="acab-h"><span class="t-k">Mercado Argy</span><span class="t-m">BONOS</span><span class="t-s">SOBERANOS · DÓLARES Y PESOS</span></h1><i class="acab-bandera"><b></b><b></b><b></b></i><p class="leyenda-autor">La información es de carácter informativo y no constituye una recomendación de inversión. · <span>Autor: @brandoniagustin</span></p></div>
-  <div class="acab-der"><span>Actualizado <b id="hora">—</b></span><span>Bonares, Globales, LECAP, BONCAP, BONCER y riesgo país</span></div>
+  <div class="acab-der"><span>Actualizado <b id="hora">—</b></span><span>Bonares, Globales, LECAP, BONCAP, BONCER, dollar linked, duales y riesgo país</span></div>
 </div>
 
 <main>
@@ -173,9 +176,22 @@
         <div class="graf"><svg id="svg-cer" viewBox="0 0 1000 400"></svg><div class="tip" id="tip-cer"></div></div>
       </section>
     </div>
+    <div class="grid2c">
+      <section class="card">
+        <h2>Curva dollar linked</h2>
+        <p class="bajada">LELINK y bonos atados al dólar oficial (A3500): TIR en dólares contra días al vencimiento.</p>
+        <div class="graf"><svg id="svg-dl" viewBox="0 0 1000 400"></svg><div class="tip" id="tip-dl"></div></div>
+      </section>
+      <section class="card">
+        <h2>Bonos duales</h2>
+        <p class="bajada">Pagan al vencimiento lo que resulte mayor entre sus dos patas. Rendimiento de cada pata al precio de hoy.</p>
+        <div class="scroll"><table id="tabla-dual"></table></div>
+        <p class="nota" id="nota-dual"></p>
+      </section>
+    </div>
     <section class="card">
       <h2>Letras y bonos en pesos</h2>
-      <p class="bajada">Precio por cada 100 de valor nominal, en pesos, a 24 hs. Tasa fija: pago final según la TEM de emisión. CER: capital ajustado por CER desde 10 días hábiles antes de la emisión.</p>
+      <p class="bajada">Precio por cada 100 de valor nominal, en pesos, a 24 hs. Tasa fija: pago final según la TEM de emisión. CER: capital ajustado por CER desde 10 días hábiles antes de la emisión. Dollar linked: 100 dólares de valor nominal pagados en pesos al A3500.</p>
       <div class="scroll"><table id="tabla-ars"></table></div>
       <p class="nota" id="nota-ars"></p>
     </section>
@@ -183,7 +199,7 @@
 </main>
 
 <footer>
-  Fuentes: BYMA (datos públicos, unos 20 minutos de demora) para precios y fichas técnicas; ArgentinaDatos para el riesgo país; BCRA para el CER; Secretaría de Finanzas (resultados de licitaciones) para la TEM de emisión de LECAP y BONCAP. TIR, duration, paridad y tasas son cálculo propio con liquidación a 24 hs.
+  Fuentes: BYMA (datos públicos, unos 20 minutos de demora) para precios y fichas técnicas; ArgentinaDatos para el riesgo país; BCRA para el CER, el tipo de cambio A3500 y la TAMAR; Secretaría de Finanzas (resultados de licitaciones) para la TEM de emisión de LECAP y BONCAP. TIR, duration, paridad y tasas son cálculo propio con liquidación a 24 hs.
   <div class="aviso-legal">La información es de carácter informativo y no constituye una recomendación de inversión.<br>Informe elaborado por <b>Agustín Brandoni</b>, Contador Público, Magíster en Finanzas e idóneo en mercado de capitales, en base a información pública de BYMA, BCRA, Secretaría de Finanzas y ArgentinaDatos.</div>
 </footer>
 
@@ -402,7 +418,7 @@ async function bymaLista(ep){ const out=[]; for(let pg=1;pg<=4;pg++){ const j=aw
 async function ficha(s){ const j=await fetch(BYMA+"bnown/fichatecnica/especies/general",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:s,"Content-Type":"application/json"})}).then(r=>r.json()).catch(()=>({})); return (j.data||[])[0]||{}; }
 
 async function cargarPesos(){
-  if(ARS) return; ARS={tf:[],cer:[],sin:[]};
+  if(ARS) return; ARS={tf:[],cer:[],sin:[],dl:[],dual:[]};
   const hoy=hoyAR(), liq=liquidacion();
   const [letras, bonos, tes, cerJ] = await Promise.all([
     bymaLista("lebacs"), bymaLista("public-bonds"),
@@ -442,8 +458,73 @@ async function cargarPesos(){
       ARS.cer.push({...base, clase:/^X/.test(q.symbol)?"LECER":"BONCER", emis, cerBase:cb, adj, real:(Math.pow(adj/precio,365/dias)-1)*100});
     }
   }
-  ARS.tf.sort((a,b)=>a.dias-b.dias); ARS.cer.sort((a,b)=>a.dias-b.dias); ARS.liq=liq;
+  await dlDuales(letras, bonos, tes, cer, liq, hoy).catch(e=>console.log("dollar linked / duales", e));
+  ARS.tf.sort((a,b)=>a.dias-b.dias); ARS.cer.sort((a,b)=>a.dias-b.dias); ARS.dl.sort((a,b)=>a.dias-b.dias); ARS.dual.sort((a,b)=>a.dias-b.dias); ARS.liq=liq;
   pintarPesos();
+}
+// =================== DOLLAR LINKED y DUALES
+// Universo: las especies de los resultados de licitaciones del Tesoro (dólar linked y duales) que no vencieron, más las LELINK que lista BYMA.
+// Dollar linked: pagan 100 dólares de valor nominal en pesos al A3500; TIR en dólares = precio en pesos / A3500 de hoy contra 100.
+// Duales CER/TAMAR: pagan el máximo entre el capital ajustado por CER y el capital con la TAMAR (+ margen) capitalizada por mes.
+// Dual TAMAR/dollar linked: el máximo entre 100 dólares al A3500 final y el capital al tipo de cambio inicial con la TAMAR capitalizada.
+async function ultCierre(s){
+  const hasta=Math.floor(Date.now()/1000), desde=hasta-12*86400;
+  const j=await fetch(`${BYMA}chart/historical-series/history?symbol=${encodeURIComponent(s+" 24HS")}&resolution=D&from=${desde}&to=${hasta}`).then(r=>r.json()).catch(()=>null);
+  if(!j || j.s!=="ok" || !j.c.length) return null;
+  const n=j.c.length-1, dia=new Date(j.t[n]*1000).toLocaleDateString("en-CA",{timeZone:"America/Argentina/Buenos_Aires"});
+  if(!FOTO || dia>FOTO) FOTO=dia;
+  return {trade:j.c[n], previousClosingPrice:n?j.c[n-1]:null, volumeAmount:(j.v[n]||0)*j.c[n]};
+}
+async function dlDuales(letras, bonos, tes, cer, liq, hoy){
+  const [a35, tam] = await Promise.all([
+    fetch(`${API_BCRA}5?desde=2025-06-01&hasta=${hoy}&limit=3000`).then(r=>r.json()).catch(()=>({})),
+    fetch(`${API_BCRA}44?desde=2025-06-01&hasta=${hoy}&limit=3000`).then(r=>r.json()).catch(()=>({}))]);
+  const serie = j => new Map(((j.results&&j.results[0]&&j.results[0].detalle)||[]).map(x=>[x.fecha.slice(0,10),+x.valor]));
+  const A35=serie(a35), TAM=serie(tam);
+  const en = (M,f) => { const d=new Date(f+"T12:00:00"); for(let i=0;i<12;i++){ const k=d.toISOString().slice(0,10); if(M.has(k)) return M.get(k); d.setDate(d.getDate()-1); } return null; };
+  const ultimo = M => { const k=[...M.keys()].sort().pop(); return k ? [k, M.get(k)] : [null, null]; };
+  const [fA35, a3500] = ultimo(A35), [fTam, tamar] = ultimo(TAM);
+  ARS.a3500 = a3500; ARS.fA35 = fA35; ARS.tamar = tamar; ARS.fTam = fTam;
+  if(!a3500) return;
+  // capitalización TAMAR: TEM = (1 + TNA × 32/365)^(30/32) − 1, con la TAMAR de 10 días hábiles antes; desde hoy se supone la TAMAR actual
+  const factorTam = (desde, hasta, margen) => { let f=1; const d=new Date(desde+"T12:00:00"), fin=new Date(hasta+"T12:00:00");
+    while(d<fin){ const k=d.toISOString().slice(0,10), t=(k<=hoy ? en(TAM, restarHabiles(k,10)) : null) ?? tamar;
+      f *= Math.pow(Math.pow(1+(t+margen)/100*32/365, 30/32), 1/30); d.setDate(d.getDate()+1); } return f; };
+  const U = new Map();
+  (tes.resultados||[]).flatMap(r=>r.instrumentos).filter(i=>i.ticker && (i.tipo==="Dólar linked" || /^Dual/.test(i.tipo)) && i.vencimiento>liq)
+    .forEach(i => { if(!U.has(i.ticker)) U.set(i.ticker, {venc:i.vencimiento, nombre:i.nombre||""}); });
+  [...letras,...bonos].filter(x=>x.denominationCcy==="ARS" && /^D\d\d[A-Z]\d$/.test(x.symbol) && x.maturityDate>liq)
+    .forEach(x => { if(!U.has(x.symbol)) U.set(x.symbol, {venc:x.maturityDate, nombre:x.description||""}); });
+  const lista = [...letras,...bonos];
+  for(const [s,u] of U){ await (async () => {   // de a una especie: BYMA corta si se le hacen muchas consultas juntas
+    let q = lista.find(x=>x.symbol===s && x.denominationCcy==="ARS" && conPrecio(x));
+    if(!q) q = await ultCierre(s);
+    const precio = q && (q.trade||q.closingPrice||q.previousClosingPrice); if(!precio) return;
+    const f = await ficha(s), nombre = (f.denominacion || u.nombre || "").toUpperCase(), venc = u.venc || (f.fechaVencimiento||"").slice(0,10);
+    const emis = (f.fechaEmision||"").slice(0,10), dias = Math.round((new Date(venc)-new Date(liq))/864e5); if(dias<=0) return;
+    const base = {s, venc, dias, precio, ant:q.previousClosingPrice, vol:q.volumeAmount, emis};
+    const usd = precio/a3500, tirUsd = (Math.pow(100/usd, 365/dias)-1)*100;   // precio en dólares por cada 100 de VN
+    const esDual = /DUAL/.test(nombre);
+    if(!esDual){ ARS.dl.push({...base, clase:/^D\d/.test(s)?"LELINK":"Bono DL", usd, tir:tirUsd}); return; }
+    const texto = (f.interes||"") + " " + (f.formaAmortizacion||""), mg = texto.match(/margen (?:del|de) ([\d.,]+)\s*%/i), margen = mg ? +mg[1].replace(",",".") : 0;
+    if(/LINKED/.test(nombre)){
+      // dual TAMAR / dollar linked: tipo de cambio inicial ≈ A3500 de 3 días hábiles antes de la emisión
+      const tci = emis && en(A35, restarHabiles(emis,3)); if(!tci){ ARS.sin.push(s); return; }
+      const pagoT = 100*tci*factorTam(emis, venc, margen), hoyT = tci*factorTam(emis, liq, margen);   // en pesos por cada 100 y por cada dólar de VN
+      const dl = {...base, clase:"Dual TAMAR/DL", usd, tir:tirUsd};
+      ARS.dl.push(dl);
+      ARS.dual.push({...base, clase:"TAMAR / dólar linked", tipo:"tdl", margen, tci,
+        p1:{nom:"Dollar linked", val:tirUsd, txt:"TIR en US$", hoy:a3500},
+        p2:{nom:"TAMAR"+(margen?" + "+nf(margen,2).replace(/,?0+$/,"")+"%":""), val:(Math.pow(pagoT/precio,365/dias)-1)*100, txt:"TIREA en $", hoy:hoyT}});
+    } else {
+      // dual CER / TAMAR: capital ajustado por CER (10 días hábiles) contra capital con TAMAR + margen
+      const cb = emis && cer(restarHabiles(emis,10)), cr = cer(restarHabiles(liq,10)); if(!cb || !cr){ ARS.sin.push(s); return; }
+      const adj = 100*cr/cb, pagoT = 100*factorTam(emis, venc, margen), hoyT = 100*factorTam(emis, liq, margen);
+      ARS.dual.push({...base, clase:"CER / TAMAR", tipo:"ct", margen,
+        p1:{nom:"CER", val:(Math.pow(adj/precio,365/dias)-1)*100, txt:"TIR real", hoy:adj},
+        p2:{nom:"TAMAR"+(margen?" + "+nf(margen,2).replace(/,?0+$/,"")+"%":""), val:(Math.pow(pagoT/precio,365/dias)-1)*100, txt:"TIREA en $", hoy:hoyT}});
+    }
+  })(); }
 }
 function ajusteLogDias(P, campo){ const n=P.length; if(n<2) return null; const X=P.map(p=>Math.log(p.dias)), Y=P.map(p=>p[campo]);
   const mx=X.reduce((a,b)=>a+b)/n, my=Y.reduce((a,b)=>a+b)/n, sxx=X.reduce((s,x)=>s+(x-mx)**2,0); if(!sxx) return null;
@@ -485,7 +566,23 @@ function pintarPesos(){
   h+=`<tr class="grupo"><td colspan="12">Ajustables por CER</td></tr>`;
   cer.forEach(p=>{ h+=`<tr><td class="tk">${p.s}</td><td><span class="tipo cer">${p.clase}</span></td><td>${fd(p.venc)}</td><td>${p.dias}</td><td>${nf(p.precio,3)}</td><td>${p.ant?pcTxt((p.precio/p.ant-1)*100):"—"}</td>
     <td>${nf(p.adj,3)} <small>CER base ${nf(p.cerBase,2)} · emitido ${fd(p.emis)}</small></td><td>—</td><td>—</td><td>—</td><td><b>${nf(p.real)}%</b></td><td><small>${p.vol?"$ "+nf(p.vol/1e9,1)+" mil M":"—"}</small></td></tr>`; });
+  if(ARS.dl.length){ h+=`<tr class="grupo"><td colspan="12">Dollar linked</td></tr>`;
+    ARS.dl.forEach(p=>{ h+=`<tr><td class="tk">${p.s}</td><td><span class="tipo dl">${p.clase}</span></td><td>${fd(p.venc)}</td><td>${p.dias}</td><td>${nf(p.precio,2)}</td><td>${p.ant?pcTxt((p.precio/p.ant-1)*100):"—"}</td>
+      <td>US$ 100 <small>precio US$ ${nf(p.usd,2)} al A3500</small></td><td>—</td><td>—</td><td><b>${nf(p.tir)}%</b> <small>en US$</small></td><td>—</td><td><small>${p.vol?"$ "+nf(p.vol/1e9,1)+" mil M":"—"}</small></td></tr>`; }); }
+  if(ARS.dual.length){ h+=`<tr class="grupo"><td colspan="12">Duales</td></tr>`;
+    ARS.dual.forEach(p=>{ h+=`<tr><td class="tk">${p.s}</td><td><span class="tipo dual">Dual ${p.clase}</span></td><td>${fd(p.venc)}</td><td>${p.dias}</td><td>${nf(p.precio,p.tipo==="tdl"?2:3)}</td><td>${p.ant?pcTxt((p.precio/p.ant-1)*100):"—"}</td>
+      <td>el mayor de las dos patas <small>${p.p1.nom} o ${p.p2.nom}</small></td><td>—</td><td>—</td><td><b>${nf(p.p2.val)}%</b> <small>pata TAMAR</small></td><td>${p.tipo==="ct"?`<b>${nf(p.p1.val)}%</b>`:`<b>${nf(p.p1.val)}%</b> <small>en US$</small>`}</td><td><small>${p.vol?"$ "+nf(p.vol/1e9,1)+" mil M":"—"}</small></td></tr>`; }); }
   $("#tabla-ars").innerHTML=h+"</tbody>";
+  curvaDias("dl", ARS.dl, "tir", "#6fa8ff", "TIR en US$");
+  // duales: rendimiento de cada pata y cuál paga más hoy
+  let hd=`<thead><tr><th>Especie</th><th>Vence</th><th>Precio $</th><th>Pata 1</th><th>Pata 2</th></tr></thead><tbody>`;
+  ARS.dual.forEach(p=>{ const gana = p.p1.hoy>=p.p2.hoy ? 1 : 2;
+    hd+=`<tr><td class="tk">${p.s}<small>Dual ${p.clase}</small></td><td>${fd(p.venc)}<small>${p.dias} días</small></td><td>${nf(p.precio,p.tipo==="tdl"?2:3)}</td>
+      <td><b>${nf(p.p1.val)}%</b>${gana===1?'<span class="gana">va ganando</span>':""}<small>${p.p1.nom} · ${p.p1.txt}</small></td>
+      <td><b>${nf(p.p2.val)}%</b>${gana===2?'<span class="gana">va ganando</span>':""}<small>${p.p2.nom} · ${p.p2.txt}</small></td></tr>`; });
+  $("#tabla-dual").innerHTML = ARS.dual.length ? hd+"</tbody>" : `<tbody><tr><td class="vacio">Sin duales con precio.</td></tr></tbody>`;
+  $("#nota-dual").textContent = (ARS.tamar?`Pata TAMAR: con la TAMAR de bancos privados ya publicada hasta hoy y, desde ahí, suponiendo que se mantiene en ${nf(ARS.tamar)}% TNA (BCRA, ${fd(ARS.fTam)}). `:"")
+    + `Pata CER: capital ajustado por CER contra el precio, en términos reales. Pata dollar linked: 100 dólares al A3500 (${nf(ARS.a3500)} del ${fd(ARS.fA35)}); en el dual TAMAR/dollar linked la pata TAMAR parte del A3500 de 3 días hábiles antes de la emisión como tipo de cambio inicial (aproximado). "Va ganando": la pata con mayor valor acumulado a hoy. Cálculo propio, estimado.`;
   $("#nota-ars").textContent=`Liquidación a 24 hs: ${fd(ARS.liq)}. Inflación implícita: tasa fija dividida tasa real de las curvas ajustadas al mismo plazo.`
     + (ARS.sin.length?` Sin condiciones de emisión cargadas (no figuran en el historial de licitaciones): ${ARS.sin.join(", ")}.`:"");
 }
