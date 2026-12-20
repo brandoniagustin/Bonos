@@ -85,6 +85,25 @@
   .tipo.tf{background:var(--tint-up);color:var(--t-up2)} .tipo.cer{background:var(--tint-down);color:var(--t-red2)}
   #tabla-sin td small{display:block;color:var(--mut);font-size:11px;white-space:nowrap}
   #tabla-sin th.g{text-align:center;border-bottom:1px solid var(--line)} #tabla-sin .sep{border-left:1px solid var(--line)}
+  #tabla-sin tbody tr{cursor:pointer} #tabla-sin tbody tr:hover td{background:var(--panel2)}
+  .calc-in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+  .calc-in fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .calc-in legend{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:0 4px}
+  .calc-in label{font-size:11.5px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+  .calc-in select,.calc-in input{font:inherit;font-size:14px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%;box-sizing:border-box}
+  .calc-in input.mod{border-color:var(--acc)}
+  .calc-in .info{font-size:11.5px;color:var(--mut)} .calc-in .info b{color:var(--txt)}
+  .calc-in button{font:inherit;font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--txt);cursor:pointer;margin-top:auto}
+  .calc-in button:hover{border-color:var(--acc)}
+  .calc-out{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .calc-out .box{background:var(--panel2);border-radius:12px;padding:12px 14px;min-width:0}
+  .calc-out .box h3{margin:0 0 6px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+  .calc-out .big{font-size:24px;font-weight:800} .calc-out .fila{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut);margin-top:3px} .calc-out .fila b{color:var(--txt)}
+  .calc-out .eq{grid-column:1/-1}
+  .calc-out .eq .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .calc-out .veredicto{font-size:13px;margin-top:8px;color:var(--txt)}
+  @media (max-width:1000px){ .calc-in{grid-template-columns:repeat(2,minmax(0,1fr))} .calc-out,.calc-out .eq .g3{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:560px){ .calc-in{grid-template-columns:minmax(0,1fr)} }
   #tabla-sin td.lj{opacity:.45}
   .tipo.dl{background:rgba(111,168,255,.16);color:#6fa8ff} .tipo.dual{background:rgba(201,156,242,.16);color:#c99cf2}
   #tabla-dual td small{display:block;color:var(--mut);font-size:11px;white-space:nowrap}
@@ -212,6 +231,13 @@
       <p class="bajada">Para cada futuro, el bono que vence más cerca de esa fecha. <b>Dólar sintético</b>: comprar la LECAP y comprar el futuro; rinde en dólares y se compara con la LELINK. <b>Pesos sintéticos</b>: comprar la LELINK y vender el futuro; rinde en pesos y se compara con la LECAP. Tasas efectivas anuales (TEA).</p>
       <div class="scroll"><table id="tabla-sin"></table></div>
       <p class="nota" id="nota-sin"></p>
+    </section>
+    <section class="card" id="calc-sin">
+      <h2>Calculadora de sintéticos</h2>
+      <p class="bajada">Arranca con los precios del cierre. Cambiá cualquier precio o elegí otro futuro o bono y se recalcula al instante. Tocando una fila de la tabla de arriba se carga ese armado. Lo que cargues queda solo en tu pantalla.</p>
+      <div id="calc-in" class="calc-in"></div>
+      <div id="calc-out" class="calc-out"></div>
+      <p class="nota" id="calc-nota"></p>
     </section>
   </div>
 </main>
@@ -665,11 +691,83 @@ function pintarSint(){
   let h=`<thead><tr><th colspan="4" class="g">Futuro de dólar A3</th><th colspan="3" class="g sep">Dólar sintético (LECAP + compra futuro)</th><th colspan="3" class="g sep">Pesos sintéticos (LELINK + venta futuro)</th></tr>
     <tr><th>Contrato</th><th>Días</th><th>Precio</th><th>Devaluación</th><th class="sep">LECAP</th><th>Sintético US$</th><th>vs LELINK</th><th class="sep">LELINK</th><th>Sintético $</th><th>vs LECAP</th></tr></thead><tbody>`;
   R.forEach(r=>{ const lu = r.dL!=null&&Math.abs(r.dL)>20 ? ' lj' : '', la = r.dK!=null&&Math.abs(r.dK)>20 ? ' lj' : '';
-    h+=`<tr><td class="tk">${r.c}<small>vence ${fd(r.venc)}</small></td><td>${r.d}</td><td>${nf(r.fut,2)}<small>IA ${nf(r.oi||0,0)}</small></td><td><b>${nf(r.dev)}%</b><small>directa ${nf(r.devDir)}% · TNA ${nf(r.devTna)}%</small></td>
+    h+=`<tr data-c="${r.c}" title="Cargar en la calculadora"><td class="tk">${r.c}<small>vence ${fd(r.venc)}</small></td><td>${r.d}</td><td>${nf(r.fut,2)}<small>IA ${nf(r.oi||0,0)}</small></td><td><b>${nf(r.dev)}%</b><small>directa ${nf(r.devDir)}% · TNA ${nf(r.devTna)}%</small></td>
       <td class="sep${lu}">${r.L?`${r.L.s} · ${nf(r.L.tirea)}%<small>${desc(r.dL)}</small>`:"—"}</td><td class="${lu}"><b>${r.usd!=null?nf(r.usd)+"%":"—"}</b></td><td class="${lu}">${r.usd!=null&&r.cK?spr(r.usd-r.cK.v):"—"}<small>${r.cK?r.cK.s+" "+nf(r.cK.v)+"%":""}</small></td>
       <td class="sep${la}">${r.K?`${r.K.s} · ${nf(r.K.tir)}%<small>${desc(r.dK)}</small>`:"—"}</td><td class="${la}"><b>${r.ars!=null?nf(r.ars)+"%":"—"}</b></td><td class="${la}">${r.ars!=null&&r.cL?spr(r.ars-r.cL.v):"—"}<small>${r.cL?r.cL.s+" "+nf(r.cL.v)+"%":""}</small></td></tr>`; });
   $("#tabla-sin").innerHTML = R.length ? h+"</tbody>" : `<tbody><tr><td class="vacio">Sin precios de futuros.</td></tr></tbody>`;
+  $("#tabla-sin").onclick = e => { const tr=e.target.closest("tr[data-c]"); if(!tr) return; calcArmado(tr.dataset.c); $("#calc-sin").scrollIntoView({behavior:"smooth", block:"start"}); };
+  if(!CALC) calcArmado((R.find(r=>r.L&&Math.abs(r.dL)<=20&&r.K&&Math.abs(r.dK)<=20)||R[0]||{}).c);
   $("#nota-sin").textContent = `Futuros: precios de ajuste de A3 del ${fd(SIN.fecha)} contra el A3500 de ese día (${nf(SIN.spot)}). Bonos: BYMA, liquidación a 24 hs (${fd(ARS.liq)}). Descalce: días entre el vencimiento del bono y el del futuro; en gris, los armados sin un bono a menos de 20 días del futuro. La comparación usa el bono del mismo plazo o, si no hay uno a menos de 20 días, la curva ajustada a ese plazo. No incluye comisiones, garantías del futuro ni el costo de reinvertir entre una fecha y otra. Cálculo propio.`;
+}
+// =================== CALCULADORA de sintéticos
+// Con un futuro (F), el A3500 (S), una LECAP/BONCAP (pago final conocido) y una LELINK (100 US$ al A3500):
+//   devaluación del período = F/S; LECAP: (pago/precio)^(365/días) − 1; LELINK: (100·S/precio)^(365/días) − 1 (en US$)
+//   dólar sintético = (1+TIREA)^(d/365) / (F/S); pesos sintéticos = (1+TIR US$)^(d/365) × F/S; anualizados al plazo del futuro (d).
+// Equilibrio (paridad de tasas): F* = S × (1+TIREA)^(d/365) / (1+TIR US$)^(d/365); con F* los dos sintéticos empatan con su comparable.
+let CALC=null;
+// con coma: la coma es el decimal y los puntos son miles (1.733,50); sin coma: un solo punto es decimal (1622.943) y varios son miles
+const nIn = v => { let t = String(v).replace(/\s/g,""); t = t.includes(",") ? t.replace(/\./g,"").replace(",",".") : (t.split(".").length>2 ? t.replace(/\./g,"") : t); const x = parseFloat(t); return isFinite(x) ? x : null; };
+const vIn = (v,d=2) => v==null ? "" : Number(v).toLocaleString("es-AR",{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:false});
+function calcArmado(c){
+  const R=SIN.filas, r=R.find(x=>x.c===c)||R[0]; if(!r) return;
+  const LL=ARS.dl.filter(p=>p.clase!=="Dual TAMAR/DL");
+  CALC = {c:r.c, l:(r.L||ARS.tf[0]||{}).s, k:(r.K||LL[0]||{}).s, spot:SIN.spot, fut:r.fut, pl:null, pk:null};
+  CALC.pl = (ARS.tf.find(p=>p.s===CALC.l)||{}).precio; CALC.pk = (LL.find(p=>p.s===CALC.k)||{}).precio;
+  calcPintarIn(); calcCalcular();
+}
+function calcPintarIn(){
+  const R=SIN.filas, LL=ARS.dl.filter(p=>p.clase!=="Dual TAMAR/DL"), C=CALC;
+  const r=R.find(x=>x.c===C.c), L=ARS.tf.find(p=>p.s===C.l), K=LL.find(p=>p.s===C.k);
+  const op = (L,sel,txt) => L.map(x=>`<option value="${x}"${x===sel?" selected":""}>${txt(x)}</option>`).join("");
+  $("#calc-in").innerHTML =
+    `<fieldset><legend>Dólar spot</legend><label>A3500<input id="c-spot" inputmode="decimal" value="${vIn(C.spot,4)}"${C.spot!==SIN.spot?' class="mod"':""}></label>
+      <span class="info">Cierre: <b>${nf(SIN.spot,4)}</b> (${fd(SIN.fecha)})</span><span class="info">Liquidación de los bonos: <b>${fd(ARS.liq)}</b></span>
+      <button id="c-reset" type="button">Volver al cierre</button></fieldset>`
+    + `<fieldset><legend>Futuro de dólar A3</legend><label>Contrato<select id="c-c">${op(R.map(x=>x.c),C.c,x=>{const q=R.find(y=>y.c===x);return `${x} · ${q.d} días`;})}</select></label>
+      <label>Precio<input id="c-fut" inputmode="decimal" value="${vIn(C.fut)}"${r&&C.fut!==r.fut?' class="mod"':""}></label>
+      <span class="info">Cierre: <b>${r?nf(r.fut,2):"—"}</b> · vence ${r?fd(r.venc):"—"}</span></fieldset>`
+    + `<fieldset><legend>LECAP / BONCAP</legend><label>Especie<select id="c-l">${op(ARS.tf.map(x=>x.s),C.l,x=>{const q=ARS.tf.find(y=>y.s===x);return `${x} · ${q.dias} días`;})}</select></label>
+      <label>Precio en $ (por 100 VN)<input id="c-pl" inputmode="decimal" value="${vIn(C.pl,3)}"${L&&C.pl!==L.precio?' class="mod"':""}></label>
+      <span class="info">Cierre: <b>${L?nf(L.precio,3):"—"}</b> · paga <b>${L?nf(L.pago,3):"—"}</b> el ${L?fd(L.venc):"—"}</span></fieldset>`
+    + `<fieldset><legend>LELINK</legend><label>Especie<select id="c-k">${op(LL.map(x=>x.s),C.k,x=>{const q=LL.find(y=>y.s===x);return `${x} · ${q.dias} días`;})}</select></label>
+      <label>Precio en $ (por 100 US$ VN)<input id="c-pk" inputmode="decimal" value="${vIn(C.pk)}"${K&&C.pk!==K.precio?' class="mod"':""}></label>
+      <span class="info">Cierre: <b>${K?nf(K.precio,2):"—"}</b> · paga US$ 100 al A3500 el ${K?fd(K.venc):"—"}</span></fieldset>`;
+  $("#c-c").onchange = e => { const q=R.find(y=>y.c===e.target.value); C.c=q.c; C.fut=q.fut; calcPintarIn(); calcCalcular(); };
+  $("#c-l").onchange = e => { C.l=e.target.value; C.pl=ARS.tf.find(p=>p.s===C.l).precio; calcPintarIn(); calcCalcular(); };
+  $("#c-k").onchange = e => { C.k=e.target.value; C.pk=LL.find(p=>p.s===C.k).precio; calcPintarIn(); calcCalcular(); };
+  [["c-spot","spot"],["c-fut","fut"],["c-pl","pl"],["c-pk","pk"]].forEach(([id,k]) => { const el=$("#"+id);
+    el.oninput = () => { const v=nIn(el.value); if(v!=null && v>0){ C[k]=v; el.classList.add("mod"); calcCalcular(); } }; });
+  $("#c-reset").onclick = () => calcArmado(C.c);
+}
+function calcCalcular(){
+  const C=CALC, R=SIN.filas, LL=ARS.dl.filter(p=>p.clase!=="Dual TAMAR/DL");
+  const r=R.find(x=>x.c===C.c), L=ARS.tf.find(p=>p.s===C.l), K=LL.find(p=>p.s===C.k);
+  if(!r||!L||!K||!(C.spot>0&&C.fut>0&&C.pl>0&&C.pk>0)){ $("#calc-out").innerHTML='<div class="box">Completá los cuatro precios.</div>'; return; }
+  const d=r.d, an=(g,t)=>(Math.pow(g,365/t)-1)*100, gF=C.fut/C.spot;
+  const tL=an(L.pago/C.pl, L.dias), tK=an(100*C.spot/C.pk, K.dias), dev=an(gF,d);
+  const gL=Math.pow(1+tL/100,d/365), gK=Math.pow(1+tK/100,d/365);
+  const usd=an(gL/gF,d), ars=an(gK*gF,d);
+  // equilibrio
+  const Feq=C.spot*gL/gK, tLeq=an(gK*gF,d), tKeq=an(gL/gF,d);
+  const PLeq=L.pago/Math.pow(1+tLeq/100,L.dias/365), PKeq=100*C.spot/Math.pow(1+tKeq/100,K.dias/365);
+  const sp=v=>`<span class="${v>0?"up":"down"}">${v>0?"+":"−"}${nf(Math.abs(v))} pp</span>`, vs=(a,b)=>`${a>b?"+":"−"}${nf(Math.abs(a/b-1)*100)}%`;
+  const descL=L.dias-d, descK=K.dias-d, desc=v=>v===0?"mismo día":(v>0?"+":"−")+Math.abs(v)+" días";
+  const gana = C.fut>Feq ? `El futuro está <b>${vs(C.fut,Feq)}</b> por encima del equilibrio: conviene el <b>pesos sintético</b> (LELINK + venta del futuro) antes que la LECAP.`
+    : C.fut<Feq ? `El futuro está <b>${vs(C.fut,Feq)}</b> por debajo del equilibrio: conviene el <b>dólar sintético</b> (LECAP + compra del futuro) antes que la LELINK.` : `El futuro está justo en el equilibrio.`;
+  $("#calc-out").innerHTML =
+    `<div class="box"><h3>Futuro ${r.c} · ${d} días</h3><div class="big">${nf(dev)}%</div><div class="fila"><span>devaluación implícita TEA</span></div>
+      <div class="fila"><span>Directa</span><b>${nf((gF-1)*100)}%</b></div><div class="fila"><span>TNA</span><b>${nf((gF-1)*365/d*100)}%</b></div>
+      <div class="fila"><span>LECAP ${L.s} (TIREA)</span><b>${nf(tL)}%</b></div><div class="fila"><span>LELINK ${K.s} (TIR US$)</span><b>${nf(tK)}%</b></div></div>`
+    + `<div class="box"><h3>Dólar sintético</h3><div class="big">${nf(usd)}%</div><div class="fila"><span>en US$ · ${L.s} + compra ${r.c}</span></div>
+      <div class="fila"><span>vs LELINK ${K.s} ${nf(tK)}%</span><b>${sp(usd-tK)}</b></div><div class="fila"><span>Descalce LECAP</span><b>${desc(descL)}</b></div></div>`
+    + `<div class="box"><h3>Pesos sintéticos</h3><div class="big">${nf(ars)}%</div><div class="fila"><span>en $ · ${K.s} + venta ${r.c}</span></div>
+      <div class="fila"><span>vs LECAP ${L.s} ${nf(tL)}%</span><b>${sp(ars-tL)}</b></div><div class="fila"><span>Descalce LELINK</span><b>${desc(descK)}</b></div></div>`
+    + `<div class="box eq"><h3>Precios de equilibrio</h3><div class="g3">
+      <div><div class="fila"><span>Futuro ${r.c}</span></div><div class="big">${nf(Feq,2)}</div><div class="fila"><span>hoy ${nf(C.fut,2)}</span><b>${vs(C.fut,Feq)}</b></div><div class="fila"><span>devaluación TEA de equilibrio</span><b>${nf(an(Feq/C.spot,d))}%</b></div></div>
+      <div><div class="fila"><span>LECAP ${L.s}</span></div><div class="big">${nf(PLeq,3)}</div><div class="fila"><span>hoy ${nf(C.pl,3)}</span><b>${vs(C.pl,PLeq)}</b></div><div class="fila"><span>TIREA de equilibrio</span><b>${nf(tLeq)}%</b></div></div>
+      <div><div class="fila"><span>LELINK ${K.s}</span></div><div class="big">${nf(PKeq,2)}</div><div class="fila"><span>hoy ${nf(C.pk,2)}</span><b>${vs(C.pk,PKeq)}</b></div><div class="fila"><span>TIR US$ de equilibrio</span><b>${nf(tKeq)}%</b></div></div>
+      </div><div class="veredicto">${gana}</div></div>`;
+  $("#calc-nota").textContent = "Precio de equilibrio: el que deja cada sintético igual a su comparable, con las otras dos patas fijas (paridad de tasas: el futuro rinde lo mismo que la diferencia entre la tasa en pesos y la tasa en dólares). Si un bono vence antes o después que el futuro, se supone que su tasa se mantiene hasta esa fecha. No incluye comisiones ni garantías.";
 }
 // solapas dólares / pesos
 document.getElementById("solapas").onclick = e => { const b=e.target.closest("[data-s]"); if(!b) return; const s=b.dataset.s;
