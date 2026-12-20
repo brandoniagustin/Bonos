@@ -83,6 +83,9 @@
   .grid2c{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
   .tipo{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
   .tipo.tf{background:var(--tint-up);color:var(--t-up2)} .tipo.cer{background:var(--tint-down);color:var(--t-red2)}
+  #tabla-sin td small{display:block;color:var(--mut);font-size:11px;white-space:nowrap}
+  #tabla-sin th.g{text-align:center;border-bottom:1px solid var(--line)} #tabla-sin .sep{border-left:1px solid var(--line)}
+  #tabla-sin td.lj{opacity:.45}
   .tipo.dl{background:rgba(111,168,255,.16);color:#6fa8ff} .tipo.dual{background:rgba(201,156,242,.16);color:#c99cf2}
   #tabla-dual td small{display:block;color:var(--mut);font-size:11px;white-space:nowrap}
   #tabla-dual .gana{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--txt);margin-left:4px}
@@ -135,7 +138,7 @@
 </div>
 
 <main>
-  <div class="solapas" id="solapas"><button data-s="usd" class="on">US$ · En dólares</button><button data-s="ars">$ · En pesos</button></div>
+  <div class="solapas" id="solapas"><button data-s="usd" class="on">US$ · En dólares</button><button data-s="ars">$ · En pesos</button><button data-s="sin">Sintéticos</button></div>
   <div class="bloque" id="b-usd">
   <div class="kpis" id="kpis"><div class="vacio">Cargando precios de BYMA…</div></div>
 
@@ -196,11 +199,26 @@
       <p class="nota" id="nota-ars"></p>
     </section>
   </div>
+
+  <div class="bloque" id="b-sin" hidden>
+    <div class="kpis k4" id="kpis-sin"><div class="vacio">Cargando…</div></div>
+    <section class="card">
+      <h2>Tasas en pesos y futuros de dólar</h2>
+      <p class="bajada">TIREA de LECAP y BONCAP contra la devaluación implícita (TEA) de cada futuro de dólar de A3 sobre el A3500. La distancia entre las dos curvas es el carry: lo que paga la tasa en pesos por encima de la cobertura.</p>
+      <div class="graf"><svg id="svg-sin" viewBox="0 0 1000 380"></svg><div class="tip" id="tip-sin"></div></div>
+    </section>
+    <section class="card">
+      <h2>Sintéticos por vencimiento de futuro</h2>
+      <p class="bajada">Para cada futuro, el bono que vence más cerca de esa fecha. <b>Dólar sintético</b>: comprar la LECAP y comprar el futuro; rinde en dólares y se compara con la LELINK. <b>Pesos sintéticos</b>: comprar la LELINK y vender el futuro; rinde en pesos y se compara con la LECAP. Tasas efectivas anuales (TEA).</p>
+      <div class="scroll"><table id="tabla-sin"></table></div>
+      <p class="nota" id="nota-sin"></p>
+    </section>
+  </div>
 </main>
 
 <footer>
-  Fuentes: BYMA (datos públicos, unos 20 minutos de demora) para precios y fichas técnicas; ArgentinaDatos para el riesgo país; BCRA para el CER, el tipo de cambio A3500 y la TAMAR; Secretaría de Finanzas (resultados de licitaciones) para la TEM de emisión de LECAP y BONCAP. TIR, duration, paridad y tasas son cálculo propio con liquidación a 24 hs.
-  <div class="aviso-legal">La información es de carácter informativo y no constituye una recomendación de inversión.<br>Informe elaborado por <b>Agustín Brandoni</b>, Contador Público, Magíster en Finanzas e idóneo en mercado de capitales, en base a información pública de BYMA, BCRA, Secretaría de Finanzas y ArgentinaDatos.</div>
+  Fuentes: BYMA (datos públicos, unos 20 minutos de demora) para precios y fichas técnicas; ArgentinaDatos para el riesgo país; BCRA para el CER, el tipo de cambio A3500 y la TAMAR; Secretaría de Finanzas (resultados de licitaciones) para la TEM de emisión de LECAP y BONCAP; A3 Mercados para los precios de ajuste de los futuros de dólar. TIR, duration, paridad y tasas son cálculo propio con liquidación a 24 hs.
+  <div class="aviso-legal">La información es de carácter informativo y no constituye una recomendación de inversión.<br>Informe elaborado por <b>Agustín Brandoni</b>, Contador Público, Magíster en Finanzas e idóneo en mercado de capitales, en base a información pública de BYMA, BCRA, A3 Mercados, Secretaría de Finanzas y ArgentinaDatos.</div>
 </footer>
 
 <script>
@@ -406,7 +424,7 @@ function tabla(liq){
 }
 
 cargar();
-window.addEventListener("resize", () => { curva(); riesgo(); if(ARS&&!$("#b-ars").hidden) pintarPesos(); });
+window.addEventListener("resize", () => { curva(); riesgo(); if(ARS&&!$("#b-ars").hidden) pintarPesos(); if(SIN&&!$("#b-sin").hidden) pintarSint(); });
 // =================== BONOS EN PESOS: tasa fija (LECAP/BONCAP) y CER (LECER/BONCER)
 let ARS=null;
 const API_BCRA="https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/";
@@ -417,6 +435,7 @@ async function bymaLista(ep){ const out=[]; for(let pg=1;pg<=4;pg++){ const j=aw
   out.push(...(j.data||[])); if(!j.content||pg>=(j.content.page_count||1)) break; } return out; }
 async function ficha(s){ const j=await fetch(BYMA+"bnown/fichatecnica/especies/general",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:s,"Content-Type":"application/json"})}).then(r=>r.json()).catch(()=>({})); return (j.data||[])[0]||{}; }
 
+let PESOS_P=null; const pesos=()=>PESOS_P||(PESOS_P=cargarPesos());
 async function cargarPesos(){
   if(ARS) return; ARS={tf:[],cer:[],sin:[],dl:[],dual:[]};
   const hoy=hoyAR(), liq=liquidacion();
@@ -586,12 +605,78 @@ function pintarPesos(){
   $("#nota-ars").textContent=`Liquidación a 24 hs: ${fd(ARS.liq)}. Inflación implícita: tasa fija dividida tasa real de las curvas ajustadas al mismo plazo.`
     + (ARS.sin.length?` Sin condiciones de emisión cargadas (no figuran en el historial de licitaciones): ${ARS.sin.join(", ")}.`:"");
 }
+// =================== SINTÉTICOS con futuros de dólar de A3 (precios de ajuste que guarda Spot&Futuros)
+// Para cada futuro: devaluación implícita = futuro / A3500 del día. Se calza con la LECAP/BONCAP y la LELINK que vencen más cerca.
+// Dólar sintético (LECAP + compra de futuro): (1 + TIREA)^(d/365) / (F/S), anualizado. Pesos sintéticos (LELINK + venta de futuro): (1 + TIR US$)^(d/365) × F/S, anualizado.
+let SIN=null, SIN_P=null;
+const sinteticos = () => SIN_P || (SIN_P = (async () => {
+  const [H] = await Promise.all([fetch("/Spot-Futuros/data/historico.json?v="+Date.now()).then(r=>r.json()).catch(()=>[]), pesos()]);
+  const fecha = H.reduce((m,x)=>x.fecha>m?x.fecha:m, ""), liq = ARS.liq;
+  const F = H.filter(x=>x.fecha===fecha && x.precio>0 && x.spot>0 && x.vencimiento>liq).sort((a,b)=>a.vencimiento<b.vencimiento?-1:1);
+  const cerca = (L,d) => L.reduce((b,p)=>!b||Math.abs(p.dias-d)<Math.abs(b.dias-d)?p:b, null);
+  const anual = (g,d) => (Math.pow(g,365/d)-1)*100;
+  const LL = ARS.dl.filter(p=>p.clase!=="Dual TAMAR/DL");
+  // comparación: el bono calzado si vence a menos de 20 días del futuro; si no, la curva ajustada a ese plazo
+  const fL = ajusteLogDias(ARS.tf,"tirea"), fK = ajusteLogDias(LL,"tir");
+  const comp = (B,dd,f,campo,nom,d) => B && Math.abs(dd)<=20 ? {s:B.s, v:B[campo]} : f ? {s:"curva "+nom, v:f(d)} : null;
+  SIN = {fecha, spot:F.length?F[0].spot:null, filas: F.map(f => {
+    const d = Math.round((new Date(f.vencimiento)-new Date(liq))/864e5); if(d<5) return null;
+    const gF = f.precio/f.spot, dev = anual(gF,d), devTna = (gF-1)*365/d*100;
+    const L = cerca(ARS.tf,d), K = cerca(LL,d);
+    const usd = L ? anual(Math.pow(1+L.tirea/100,d/365)/gF, d) : null;
+    const ars = K ? anual(Math.pow(1+K.tir/100,d/365)*gF, d) : null;
+    const dL = L ? L.dias-d : null, dK = K ? K.dias-d : null;
+    return {c:f.contrato.replace("DLR/",""), venc:f.vencimiento, d, fut:f.precio, oi:f.interesAbierto, vol:f.volumen, dev, devTna, devDir:(gF-1)*100, L, K, usd, ars, dL, dK,
+      cK: comp(K,dK,fK,"tir","LELINK",d), cL: comp(L,dL,fL,"tirea","LECAP",d)};
+  }).filter(Boolean)};
+  pintarSint();
+})());
+function pintarSint(){
+  const R=SIN.filas, k=(n,s,v,d)=>`<div class="kpi"><span class="n">${n}</span><span class="s">${s}</span><span class="v">${v}</span><span class="d"><span>${d}</span></span></div>`;
+  const c1=R[0], c2=R.find(r=>r.L&&Math.abs(r.dL)<=20), mU=R.filter(r=>r.usd!=null&&Math.abs(r.dL)<=20).sort((a,b)=>b.usd-a.usd)[0], mA=R.filter(r=>r.ars!=null&&Math.abs(r.dK)<=20).sort((a,b)=>b.ars-a.ars)[0];
+  $("#kpis-sin").innerHTML = (c1?k("Futuro más corto", `${c1.c} · ${c1.d} días`, nf(c1.dev)+"%", `devaluación implícita TEA · directa ${nf(c1.devDir)}%`):"")
+    + (c2?k("Carry corto", `${c2.L.s} contra ${c2.c}`, nf(c2.L.tirea-c2.dev)+" pp", `TIREA ${nf(c2.L.tirea)}% − devaluación ${nf(c2.dev)}%`):"")
+    + (mU?k("Mejor dólar sintético", `${mU.L.s} + compra ${mU.c}`, nf(mU.usd)+"%", `en US$ · ${mU.cK?(/curva/.test(mU.cK.s)?"":"LELINK ")+mU.cK.s+" "+nf(mU.cK.v)+"%":"—"}`):"")
+    + (mA?k("Mejor pesos sintéticos", `${mA.K.s} + venta ${mA.c}`, nf(mA.ars)+"%", `en $ · ${mA.cL?(/curva/.test(mA.cL.s)?"":"LECAP ")+mA.cL.s+" "+nf(mA.cL.v)+"%":"—"}`):"");
+  // gráfico: LECAP/BONCAP contra devaluación implícita
+  const W=1000,H=380,pl=50,pr=20,pt=16,pb=42, svg=$("#svg-sin"), tip=$("#tip-sin");
+  const P=[...ARS.tf.map(p=>({x:p.dias,y:p.tirea,t:p.s,k:"tf",p})), ...R.map(r=>({x:r.d,y:r.dev,t:r.c,k:"fut",r}))];
+  if(!P.length){ svg.innerHTML=""; return; }
+  const x1=Math.ceil((Math.max(...P.map(p=>p.x))+30)/90)*90, y0=Math.floor(Math.min(...P.map(p=>p.y))-2), y1=Math.ceil(Math.max(...P.map(p=>p.y))+2);
+  const X=v=>pl+v/x1*(W-pl-pr), Y=v=>pt+(1-(v-y0)/(y1-y0))*(H-pt-pb), paso=(y1-y0)>24?8:(y1-y0)>12?4:2;
+  let g=""; for(let v=Math.ceil(y0/paso)*paso; v<=y1; v+=paso) g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--row)"/><text x="${pl-8}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">${v}%</text>`;
+  const px=x1>720?180:90; for(let v=px; v<=x1; v+=px) g+=`<text x="${X(v)}" y="${H-pb+18}" font-size="12" text-anchor="middle" fill="var(--mut)">${v}</text>`;
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-4}" font-size="12" text-anchor="middle" fill="var(--mut)">Días al vencimiento</text>`;
+  const f=ajusteLogDias(ARS.tf,"tirea"); if(f){ const a=Math.min(...ARS.tf.map(p=>p.dias))*0.8, b=Math.max(...ARS.tf.map(p=>p.dias))*1.05, pts=[]; for(let i=0;i<=40;i++){ const x=a+(b-a)*i/40; pts.push((i?"L":"M")+X(x).toFixed(1)+","+Y(f(x)).toFixed(1)); }
+    g+=`<path d="${pts.join("")}" fill="none" stroke="#2fbf71" stroke-width="2" opacity=".5" stroke-dasharray="6 4"/>`; }
+  if(R.length>1) g+=`<path d="${R.map((r,i)=>(i?"L":"M")+X(r.d).toFixed(1)+","+Y(r.dev).toFixed(1)).join("")}" fill="none" stroke="#f0a35e" stroke-width="2.2"/>`;
+  P.forEach((p,i)=>{ const col=p.k==="tf"?"#2fbf71":"#f0a35e";
+    g+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${col}" stroke="var(--panel)" stroke-width="2" data-i="${i}"/><text x="${X(p.x)+8}" y="${Y(p.y)+(p.k==="fut"?16:-8)}" font-size="11.5" font-weight="700" fill="${p.k==="fut"?"#f0a35e":"var(--txt)"}">${p.t}</text>`; });
+  g+=`<circle cx="${pl+14}" cy="${pt+8}" r="5" fill="#2fbf71"/><text x="${pl+24}" y="${pt+12}" font-size="12.5" fill="var(--txt)">LECAP / BONCAP (TIREA)</text><circle cx="${pl+220}" cy="${pt+8}" r="5" fill="#f0a35e"/><text x="${pl+230}" y="${pt+12}" font-size="12.5" fill="var(--txt)">Futuros de dólar A3 (devaluación implícita TEA)</text>`;
+  svg.innerHTML=g;
+  svg.onmousemove=e=>{ const c=e.target.closest("circle[data-i]"); if(!c){ tip.style.display="none"; return; } const p=P[+c.dataset.i], r=svg.getBoundingClientRect();
+    tip.innerHTML = p.k==="tf" ? `<b>${p.t} · ${p.p.clase}</b><span><span>Vence</span>${fd(p.p.venc)} (${p.p.dias} días)</span><span><span>TIREA</span>${nf(p.y)}%</span>`
+      : `<b>Futuro ${p.t}</b><span><span>Vence</span>${fd(p.r.venc)} (${p.r.d} días)</span><span><span>Precio</span>$ ${nf(p.r.fut,2)}</span><span><span>Devaluación</span>${nf(p.r.devDir)}% directa · ${nf(p.y)}% TEA</span>`;
+    tip.style.display="block"; tip.style.left=Math.min(r.width-tip.offsetWidth-4,(X(p.x)/W)*r.width+12)+"px"; tip.style.top=Math.max(0,(Y(p.y)/H)*r.height-tip.offsetHeight-8)+"px"; };
+  svg.onmouseleave=()=>tip.style.display="none";
+  // tabla
+  const desc = v => v==null ? "" : v===0 ? "mismo día" : (v>0?"+":"−")+Math.abs(v)+" días";
+  const spr = v => v==null ? "—" : `<span class="${v>0?"up":"down"}">${v>0?"+":"−"}${nf(Math.abs(v))} pp</span>`;
+  let h=`<thead><tr><th colspan="4" class="g">Futuro de dólar A3</th><th colspan="3" class="g sep">Dólar sintético (LECAP + compra futuro)</th><th colspan="3" class="g sep">Pesos sintéticos (LELINK + venta futuro)</th></tr>
+    <tr><th>Contrato</th><th>Días</th><th>Precio</th><th>Devaluación</th><th class="sep">LECAP</th><th>Sintético US$</th><th>vs LELINK</th><th class="sep">LELINK</th><th>Sintético $</th><th>vs LECAP</th></tr></thead><tbody>`;
+  R.forEach(r=>{ const lu = r.dL!=null&&Math.abs(r.dL)>20 ? ' lj' : '', la = r.dK!=null&&Math.abs(r.dK)>20 ? ' lj' : '';
+    h+=`<tr><td class="tk">${r.c}<small>vence ${fd(r.venc)}</small></td><td>${r.d}</td><td>${nf(r.fut,2)}<small>IA ${nf(r.oi||0,0)}</small></td><td><b>${nf(r.dev)}%</b><small>directa ${nf(r.devDir)}% · TNA ${nf(r.devTna)}%</small></td>
+      <td class="sep${lu}">${r.L?`${r.L.s} · ${nf(r.L.tirea)}%<small>${desc(r.dL)}</small>`:"—"}</td><td class="${lu}"><b>${r.usd!=null?nf(r.usd)+"%":"—"}</b></td><td class="${lu}">${r.usd!=null&&r.cK?spr(r.usd-r.cK.v):"—"}<small>${r.cK?r.cK.s+" "+nf(r.cK.v)+"%":""}</small></td>
+      <td class="sep${la}">${r.K?`${r.K.s} · ${nf(r.K.tir)}%<small>${desc(r.dK)}</small>`:"—"}</td><td class="${la}"><b>${r.ars!=null?nf(r.ars)+"%":"—"}</b></td><td class="${la}">${r.ars!=null&&r.cL?spr(r.ars-r.cL.v):"—"}<small>${r.cL?r.cL.s+" "+nf(r.cL.v)+"%":""}</small></td></tr>`; });
+  $("#tabla-sin").innerHTML = R.length ? h+"</tbody>" : `<tbody><tr><td class="vacio">Sin precios de futuros.</td></tr></tbody>`;
+  $("#nota-sin").textContent = `Futuros: precios de ajuste de A3 del ${fd(SIN.fecha)} contra el A3500 de ese día (${nf(SIN.spot)}). Bonos: BYMA, liquidación a 24 hs (${fd(ARS.liq)}). Descalce: días entre el vencimiento del bono y el del futuro; en gris, los armados sin un bono a menos de 20 días del futuro. La comparación usa el bono del mismo plazo o, si no hay uno a menos de 20 días, la curva ajustada a ese plazo. No incluye comisiones, garantías del futuro ni el costo de reinvertir entre una fecha y otra. Cálculo propio.`;
+}
 // solapas dólares / pesos
 document.getElementById("solapas").onclick = e => { const b=e.target.closest("[data-s]"); if(!b) return; const s=b.dataset.s;
   document.querySelectorAll("#solapas button").forEach(x=>x.classList.toggle("on", x===b));
-  $("#b-usd").hidden = s!=="usd"; $("#b-ars").hidden = s!=="ars"; history.replaceState(null,"","#"+s);
-  if(s==="ars") cargarPesos(); else { curva(); riesgo(); } };
-if(location.hash==="#ars") document.querySelector('#solapas [data-s="ars"]').click();
+  $("#b-usd").hidden = s!=="usd"; $("#b-ars").hidden = s!=="ars"; $("#b-sin").hidden = s!=="sin"; history.replaceState(null,"","#"+s);
+  if(s==="ars") pesos(); else if(s==="sin") sinteticos(); else { curva(); riesgo(); } };
+if(location.hash==="#ars"||location.hash==="#sin") document.querySelector(`#solapas [data-s="${location.hash.slice(1)}"]`).click();
 
 </script>
 <script src="/nav.js"></script>
