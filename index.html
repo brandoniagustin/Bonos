@@ -105,7 +105,7 @@
   @media (max-width:1000px){ .calc-in{grid-template-columns:repeat(2,minmax(0,1fr))} .calc-out,.calc-out .eq .g3{grid-template-columns:minmax(0,1fr)} }
   @media (max-width:560px){ .calc-in{grid-template-columns:minmax(0,1fr)} }
   #tabla-sin td.lj{opacity:.45}
-  .tipo.dl{background:rgba(111,168,255,.16);color:#6fa8ff} .tipo.dual{background:rgba(201,156,242,.16);color:#c99cf2}
+  .tipo.dl{background:rgba(111,168,255,.16);color:#6fa8ff} .tipo.dual{background:rgba(201,156,242,.16);color:#c99cf2} .tipo.tam{background:rgba(240,163,94,.16);color:#f0a35e}
   #tabla-dual td small{display:block;color:var(--mut);font-size:11px;white-space:nowrap}
   #tabla-dual .gana{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--txt);margin-left:4px}
   @media (max-width:1000px){ .grid2c{grid-template-columns:1fr} .kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))} }
@@ -262,12 +262,41 @@ const BONOS = {
   "46": { venc:"2046-07-09", am:[["2025-01-09","2046-07-09",100/44]],
           cup:[[null,0.125],["2021-07-09",1.125],["2022-07-09",1.5],["2023-07-09",3.625],["2024-07-09",4.125],["2027-07-09",4.375],["2028-07-09",5]] },
 };
+// Bonte en dólares 2027-2029, ley argentina (renta mensual o semestral): van con los Bonares.
+// fr: "m" = renta mensual (fin de cada mes); si no, los dos días de pago del año [mes, día]. am: [fecha, % del VN original].
+const GEN = {
+  AO27:{ venc:"2027-10-29", tasa:6,   fr:"m", am:[["2027-10-29",100]] },
+  AO28:{ venc:"2028-10-31", tasa:6,   fr:"m", am:[["2028-10-31",100]] },
+  AO29:{ venc:"2029-10-31", tasa:6,   fr:"m", am:[["2029-10-31",100]] },
+  AN29:{ venc:"2029-11-30", tasa:6.5, fr:[[5,30],[11,30]], am:[["2029-11-30",100]] },
+};
 const ESPECIES = [["AL29D","29","ar"],["AL30D","30","ar"],["AL35D","35","ar"],["AE38D","38","ar"],["AL41D","41","ar"],
-                  ["GD29D","29","ny"],["GD30D","30","ny"],["GD35D","35","ny"],["GD38D","38","ny"],["GD41D","41","ny"],["GD46D","46","ny"]];
+                  ["GD29D","29","ny"],["GD30D","30","ny"],["GD35D","35","ny"],["GD38D","38","ny"],["GD41D","41","ny"],["GD46D","46","ny"],
+                  ["AO27D","AO27","ar"],["AO28D","AO28","ar"],["AN29D","AN29","ar"],["AO29D","AO29","ar"]];
+// nombre para mostrar: sin la D de la especie en dólares
+const nom = s => s.replace(/D$/,"");
+const dd360 = (a,b)=>{ const [y1,m1,d1]=a.split("-").map(Number), [y2,m2,d2]=b.split("-").map(Number); return (y2-y1)*360+(m2-m1)*30+(Math.min(d2,30)-Math.min(d1,30)); };
+function fechasGen(g){
+  const out=[], fin=+g.venc.slice(0,4);
+  for(let y=2024; y<=fin; y++){
+    if(g.fr==="m"){ for(let m=1;m<=12;m++){ const f=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10); out.push(f); } }
+    else g.fr.forEach(([m,d])=>out.push(`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`));
+  }
+  return [...new Set(out.filter(f=>f<g.venc).concat(g.venc))].sort();
+}
+function flujosGen(k, liq){
+  const g=GEN[k], am=Object.fromEntries(g.am), per=g.fr==="m"?12:2, F=fechasGen(g);
+  let res=100, prev=F[0]; const cf=[];
+  for(const f of F){ const c=g.tasa/100*res/per, a=am[f]||0; if(f>liq) cf.push([f,c+a,c,a]); else prev=f; res-=a; }
+  const resid=100-g.am.filter(([f])=>f<=liq).reduce((s,[,v])=>s+v,0);
+  const corrido = cf.length ? g.tasa/100*resid*dd360(prev, liq)/360 : 0;
+  return {cf, resid, corrido, prox:cf[0], cupon:g.tasa};
+}
 const fechasPago = (desde, hasta) => { const out=[]; let [y,m]=[+desde.slice(0,4), +desde.slice(5,7)];
   while(true){ const f=`${y}-${m===1?"01":"07"}-09`; if(f>hasta) break; out.push(f); if(m===1) m=7; else { m=1; y++; } } return out; };
 const tasaCup = (b, f) => { let t=b.cup[0][1]; for(const [d,r] of b.cup) if(d && f>d) t=r; return t; };
 function flujos(k, liq){
+  if(GEN[k]) return flujosGen(k, liq);
   const b=BONOS[k], am={};
   b.am.forEach(([d,h,v]) => fechasPago(d,h).forEach(f => am[f]=(am[f]||0)+v));
   let res=100, prev="2020-07-09"; const cf=[];
@@ -307,7 +336,7 @@ let FILAS=[], RP=[], LEYES=new Set(["ar","ny"]), PER_RP=365;
 
 async function byma(){
   const url="https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/public-bonds", out=[];
-  for(let pg=1; pg<=4; pg++){
+  for(let pg=1; pg<=6; pg++){
     const j = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({excludeZeroPxAndQty:false,T2:false,T1:true,T0:false,page_number:pg})}).then(r=>r.json());
     out.push(...(j.data||[]));
     if(!j.content || pg >= (j.content.page_count||1)) break;
@@ -402,10 +431,10 @@ function curva(){
     for(let i=0;i<=40;i++){ const x=a+(b-a)*i/40; pts.push((i?"L":"M")+X(x).toFixed(1)+","+Y(f(x)).toFixed(1)); }
     g+=`<path d="${pts.join("")}" fill="none" stroke="${COL[l]}" stroke-width="2" opacity=".55" stroke-dasharray="6 4"/>`; });
   P.forEach((p,i) => { g+=`<circle cx="${X(p.dm)}" cy="${Y(p.tir)}" r="6.5" fill="${COL[p.ley]}" stroke="var(--panel)" stroke-width="2" data-i="${i}"/>`
-    + `<text x="${X(p.dm)+9}" y="${Y(p.tir)+(p.ley==="ny"?14:-8)}" font-size="12" font-weight="700" fill="var(--txt)">${p.s.replace(/D$/,"")}</text>`; });
+    + `<text x="${X(p.dm)+9}" y="${Y(p.tir)+(p.ley==="ny"?14:-8)}" font-size="12" font-weight="700" fill="var(--txt)">${nom(p.s)}</text>`; });
   const svg=$("#svg-curva"), tip=$("#tip-curva"); svg.innerHTML=g;
   svg.onmousemove = e => { const c=e.target.closest("circle"); if(!c){ tip.style.display="none"; return; } const p=P[+c.dataset.i], r=svg.getBoundingClientRect();
-    tip.innerHTML=`<b>${p.s.replace(/D$/,"")} · ${p.ley==="ny"?"ley NY":"ley local"}</b><span><span>Precio</span>US$ ${nf(p.precio)}</span><span><span>TIR</span>${nf(p.tir)}%</span><span><span>Duration</span>${nf(p.dm,2)}</span><span><span>Paridad</span>${nf(p.paridad,1)}%</span>`;
+    tip.innerHTML=`<b>${nom(p.s)} · ${p.ley==="ny"?"ley NY":"ley local"}</b><span><span>Precio</span>US$ ${nf(p.precio)}</span><span><span>TIR</span>${nf(p.tir)}%</span><span><span>Duration</span>${nf(p.dm,2)}</span><span><span>Paridad</span>${nf(p.paridad,1)}%</span>`;
     tip.style.display="block"; const px=(X(p.dm)/W)*r.width, py=(Y(p.tir)/H)*r.height; tip.style.left=Math.min(r.width-tip.offsetWidth-4, px+12)+"px"; tip.style.top=Math.max(0,py-tip.offsetHeight-8)+"px"; };
   svg.onmouseleave = () => tip.style.display="none";
 }
@@ -440,13 +469,13 @@ function riesgo(){
 
 // ---------- tabla
 function tabla(liq){
-  const orden=["29","30","35","38","41","46"]; let h=`<thead><tr><th>Bono</th><th>Ley</th><th>Precio US$</th><th>Var. día</th><th>TIR</th><th>Duration</th><th>Paridad</th><th>Valor residual</th><th>Cupón vigente</th><th>Próximo pago</th><th>Monto operado</th></tr></thead><tbody>`;
+  const orden=["AO27","AO28","29","AO29","AN29","30","35","38","41","46"]; let h=`<thead><tr><th>Bono</th><th>Ley</th><th>Precio US$</th><th>Var. día</th><th>TIR</th><th>Duration</th><th>Paridad</th><th>Valor residual</th><th>Cupón vigente</th><th>Próximo pago</th><th>Monto operado</th></tr></thead><tbody>`;
   orden.forEach(k => FILAS.filter(f=>f.k===k).sort((a,b)=>a.ley<b.ley?1:-1).forEach(f => {
-    h+=`<tr><td class="tk">${f.s.replace(/D$/,"")}</td><td><span class="ley ${f.ley}">${f.ley==="ny"?"NY":"Local"}</span></td><td>${nf(f.precio)}</td><td>${f.ant?pcTxt((f.precio/f.ant-1)*100):"—"}</td>
+    h+=`<tr><td class="tk">${nom(f.s)}</td><td><span class="ley ${f.ley}">${f.ley==="ny"?"NY":"Local"}</span></td><td>${nf(f.precio)}</td><td>${f.ant?pcTxt((f.precio/f.ant-1)*100):"—"}</td>
       <td><b>${nf(f.tir)}%</b></td><td>${nf(f.dm,2)}</td><td>${nf(f.paridad,1)}%</td><td>${nf(f.resid,1)}%</td><td>${nf(f.cupon,3).replace(/0+$/,"").replace(/,$/,"")}%</td>
       <td>${f.prox?fd(f.prox[0])+` <small>US$ ${nf(f.prox[1],2)}</small>`:"—"}</td><td><small>${f.vol?"US$ "+nf(f.vol/1e6,1)+" M":"—"}</small></td></tr>`; }));
   $("#tabla").innerHTML = h+"</tbody>";
-  $("#nota").textContent = `Liquidación a 24 hs: ${fd(liq)}. Próximo pago por cada 100 de valor nominal original (renta más amortización).`;
+  $("#nota").textContent = `Liquidación a 24 hs: ${fd(liq)}. Próximo pago por cada 100 de valor nominal original (renta más amortización). AO27, AO28 y AO29: renta mensual del 6%; AN29: 6,5% semestral; los cuatro son ley argentina.`;
 }
 
 cargar();
@@ -457,6 +486,8 @@ const API_BCRA="https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/";
 const BYMA="https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/";
 // Fechas de emisión corregidas a mano cuando la ficha de BYMA trae otra (TZXM7: emitido el 20/05/2024, CER base del 06/05/2024)
 const EMIS_FIX={TZXM7:"2024-05-20"};
+// Margen sobre TAMAR de cada emisión (resultados de licitación de la Secretaría de Finanzas; la ficha de BYMA no siempre lo trae)
+const MARGEN_TAMAR={TMF27:6.5, M30A7:2.5, M10Y7:4, TML27:5.4, TMG27:6, TMF28:6.77, TMG28:6.9};
 // Feriados nacionales (y días no laborables con fines turísticos) para contar días hábiles
 const FERIADOS=new Set(("2024-01-01 2024-02-12 2024-02-13 2024-03-28 2024-03-29 2024-04-01 2024-04-02 2024-05-01 2024-06-17 2024-06-20 2024-06-21 2024-07-09 2024-10-11 2024-11-18 2024-12-25 "
  +"2025-01-01 2025-03-03 2025-03-04 2025-03-24 2025-04-02 2025-04-17 2025-04-18 2025-05-01 2025-05-02 2025-06-16 2025-06-20 2025-07-09 2025-08-15 2025-11-21 2025-11-24 2025-12-08 2025-12-25 "
@@ -470,12 +501,12 @@ async function ficha(s){ const j=await fetch(BYMA+"bnown/fichatecnica/especies/g
 
 let PESOS_P=null; const pesos=()=>PESOS_P||(PESOS_P=cargarPesos());
 async function cargarPesos(){
-  if(ARS) return; ARS={tf:[],cer:[],sin:[],dl:[],dual:[]};
+  if(ARS) return; ARS={tf:[],cer:[],sin:[],dl:[],dual:[],tam:[]};
   const hoy=hoyAR(), liq=liquidacion();
   const [letras, bonos, tes, cerJ] = await Promise.all([
     bymaLista("lebacs"), bymaLista("public-bonds"),
     fetch("/Licitaciones/data/tesoro.json?v="+Date.now()).then(r=>r.json()).catch(()=>({})),
-    fetch(`${API_BCRA}30?desde=2024-01-01&hasta=${hoy}&limit=3000`).then(r=>r.json()).catch(()=>({}))
+    fetch(`${API_BCRA}30?desde=2020-08-01&hasta=${hoy}&limit=3000`).then(r=>r.json()).catch(()=>({}))
   ]);
   if(![...letras,...bonos].some(x=>x.denominationCcy==="ARS" && conPrecio(x) && /^(S\d\d[A-Z]\d|T\d\d[A-Z]\d)$/.test(x.symbol))){   // sin precios hoy: foto del último cierre
     const F = await fetch("/Podcast/data/byma_cierre.json?v="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -498,7 +529,7 @@ async function cargarPesos(){
     const base={s:q.symbol, venc, dias, precio, ant:q.previousClosingPrice, vol:q.volumeAmount};
     if(tf){
       let tem = e && e.tem!=null ? e.tem/100 : e && e.tirea!=null ? Math.pow(1+e.tirea/100,1/12)-1 : null, emis = e && e.emis;
-      if(tem==null || !emis){ const f=await ficha(q.symbol); emis = emis || (f.fechaEmision||"").slice(0,10); const m=(f.interes||"").match(/^\s*([\d.,]+)\s*%/); if(m) tem=+m[1].replace(",",".")/100; }
+      if(tem==null || !emis){ const f=await ficha(q.symbol); emis = emis || (f.fechaEmision||"").slice(0,10); const m=(f.interes||"").match(/([\d]+[.,]?[\d]*)\s*%/); if(m) tem=+m[1].replace(",",".")/100; }
       if(tem==null || !emis){ ARS.sin.push(q.symbol); continue; }
       const pago=100*Math.pow(1+tem, meses30(emis, venc)), g=pago/precio;
       ARS.tf.push({...base, clase:/^S/.test(q.symbol)?"LECAP":"BONCAP", emis, tem:tem*100, pago, tna:(g-1)*365/dias*100, tem_m:(Math.pow(g,30/dias)-1)*100, tirea:(Math.pow(g,365/dias)-1)*100});
@@ -509,6 +540,20 @@ async function cargarPesos(){
       const adj=100*cr/cb;
       ARS.cer.push({...base, clase:/^X/.test(q.symbol)?"LECER":"BONCER", emis, cerBase:cb, adj, real:(Math.pow(adj/precio,365/dias)-1)*100});
     }
+  }
+  // BONCER con cupón y amortización: TIR real con los flujos en términos reales contra el precio deflactado por CER
+  const CUPCER = { TX28:{emis:"2020-09-04", venc:"2028-11-09", tasa:2.25, fechas:[[5,9],[11,9]], am:["2024-05-09",10]},
+                   TX31:{emis:"2022-05-31", venc:"2031-11-30", tasa:2.5,  fechas:[[5,30],[11,30]], am:["2027-05-30",10]} };
+  for(const [s,c] of Object.entries(CUPCER)){
+    const q=[...letras,...bonos].find(x=>x.symbol===s && conPrecio(x)); if(!q) continue;
+    const precio=q.trade||q.closingPrice||q.previousClosingPrice, dias=Math.round((new Date(c.venc)-new Date(liq))/864e5); if(dias<=0) continue;
+    const cb=cer(restarHabiles(c.emis,10)), cr=cer(restarHabiles(liq,10)); if(!cb||!cr){ ARS.sin.push(s); continue; }
+    const F=[]; for(let y=2020;y<=+c.venc.slice(0,4);y++) c.fechas.forEach(([m,d])=>{ const f=`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`; if(f>c.emis && f<=c.venc) F.push(f); });
+    let res=100; const cf=[];
+    for(const f of F.sort()){ const cup=c.tasa/100*res/2, a=f>=c.am[0]?c.am[1]:0; if(f>liq) cf.push([f,cup+a]); res-=a; }
+    const adj=cr/cb, real=precio/adj, anios=(a,b)=>(new Date(b)-new Date(a))/864e5/365, pv=r=>cf.reduce((t,[f,v])=>t+v/Math.pow(1+r,anios(liq,f)),0);
+    let lo=-0.5, hi=2; for(let i=0;i<100;i++){ const m=(lo+hi)/2; if(pv(m)>real) lo=m; else hi=m; }
+    ARS.cer.push({s, venc:c.venc, dias, precio, ant:q.previousClosingPrice, vol:q.volumeAmount, clase:"BONCER cupón", emis:c.emis, cerBase:cb, adj:100*adj, real:(lo+hi)/2*100});
   }
   await dlDuales(letras, bonos, tes, cer, liq, hoy).catch(e=>console.log("dollar linked / duales", e));
   ARS.tf.sort((a,b)=>a.dias-b.dias); ARS.cer.sort((a,b)=>a.dias-b.dias); ARS.dl.sort((a,b)=>a.dias-b.dias); ARS.dual.sort((a,b)=>a.dias-b.dias); ARS.liq=liq;
@@ -545,7 +590,7 @@ async function dlDuales(letras, bonos, tes, cer, liq, hoy){
   const U = new Map();
   (tes.resultados||[]).flatMap(r=>r.instrumentos).filter(i=>i.ticker && (i.tipo==="Dólar linked" || /^Dual/.test(i.tipo)) && i.vencimiento>liq)
     .forEach(i => { if(!U.has(i.ticker)) U.set(i.ticker, {venc:i.vencimiento, nombre:i.nombre||""}); });
-  [...letras,...bonos].filter(x=>x.denominationCcy==="ARS" && /^D\d\d[A-Z]\d$/.test(x.symbol) && x.maturityDate>liq)
+  [...letras,...bonos].filter(x=>x.denominationCcy==="ARS" && /^(D\d\d[A-Z]\d|TM[A-Z]\d\d|M\d\d[A-Z]\d|TXM[DJ]\d)$/.test(x.symbol) && x.maturityDate>liq)
     .forEach(x => { if(!U.has(x.symbol)) U.set(x.symbol, {venc:x.maturityDate, nombre:x.description||""}); });
   const lista = [...letras,...bonos];
   for(const [s,u] of U){ await (async () => {   // de a una especie: BYMA corta si se le hacen muchas consultas juntas
@@ -557,6 +602,15 @@ async function dlDuales(letras, bonos, tes, cer, liq, hoy){
     const base = {s, venc, dias, precio, ant:q.previousClosingPrice, vol:q.volumeAmount, emis};
     const usd = precio/a3500, tirUsd = (Math.pow(100/usd, 365/dias)-1)*100;   // precio en dólares por cada 100 de VN
     const esDual = /DUAL/.test(nombre);
+    if(!esDual && /TAMAR/.test(nombre)){
+      // TAMAR: capital capitalizado por mes con TAMAR (+ margen); desde hoy se supone la TAMAR actual
+      const texto=(f.interes||"")+" "+(f.formaAmortizacion||""), mg=texto.match(/margen(?: del| de|:)?\s*([\d.,]+)\s*%/i), margen=MARGEN_TAMAR[s] ?? (mg?+mg[1].replace(",","."):0);
+      if(!emis){ ARS.sin.push(s); return; }
+      const pago=100*factorTam(emis, venc, margen), hoyT=100*factorTam(emis, liq, margen), g=pago/precio;
+      const tirea=(Math.pow(g,365/dias)-1)*100, tem=(Math.pow(g,30/dias)-1)*100, tna=(Math.pow(1+tem/100,32/30)-1)*365/32*100;
+      ARS.tam.push({...base, clase:/^M/.test(s)?"Letra TAMAR":"Bono TAMAR", margen, pago, hoyT, tirea, tem, tna, spread:tna-tamar});
+      return;
+    }
     if(!esDual){ ARS.dl.push({...base, clase:/^D\d/.test(s)?"LELINK":"Bono DL", usd, tir:tirUsd}); return; }
     const texto = (f.interes||"") + " " + (f.formaAmortizacion||""), mg = texto.match(/margen (?:del|de) ([\d.,]+)\s*%/i), margen = mg ? +mg[1].replace(",",".") : 0;
     if(/LINKED/.test(nombre)){
@@ -618,6 +672,9 @@ function pintarPesos(){
   h+=`<tr class="grupo"><td colspan="12">Ajustables por CER</td></tr>`;
   cer.forEach(p=>{ h+=`<tr><td class="tk">${p.s}</td><td><span class="tipo cer">${p.clase}</span></td><td>${fd(p.venc)}</td><td>${p.dias}</td><td>${nf(p.precio,3)}</td><td>${p.ant?pcTxt((p.precio/p.ant-1)*100):"—"}</td>
     <td>${nf(p.adj,3)} <small>CER base ${nf(p.cerBase,2)} · emitido ${fd(p.emis)}</small></td><td>—</td><td>—</td><td>—</td><td><b>${nf(p.real)}%</b></td><td><small>${p.vol?"$ "+nf(p.vol/1e9,1)+" mil M":"—"}</small></td></tr>`; });
+  if(ARS.tam.length){ h+=`<tr class="grupo"><td colspan="12">Tasa variable TAMAR</td></tr>`;
+    [...ARS.tam].sort((a,b)=>a.dias-b.dias).forEach(p=>{ h+=`<tr><td class="tk">${p.s}</td><td><span class="tipo tam">${p.clase}</span></td><td>${fd(p.venc)}</td><td>${p.dias}</td><td>${nf(p.precio,3)}</td><td>${p.ant?pcTxt((p.precio/p.ant-1)*100):"—"}</td>
+      <td>${nf(p.pago,3)} <small>TAMAR${p.margen?" + "+nf(p.margen,2).replace(/,?0+$/,"")+"%":""} · emitido ${fd(p.emis)}</small></td><td>${nf(p.tna)}%</td><td>${nf(p.tem)}%</td><td><b>${nf(p.tirea)}%</b></td><td><small>${p.spread>=0?"+":"−"}${nf(Math.abs(p.spread))} pp sobre TAMAR</small></td><td><small>${p.vol?"$ "+nf(p.vol/1e9,1)+" mil M":"—"}</small></td></tr>`; }); }
   if(ARS.dl.length){ h+=`<tr class="grupo"><td colspan="12">Dollar linked</td></tr>`;
     ARS.dl.forEach(p=>{ h+=`<tr><td class="tk">${p.s}</td><td><span class="tipo dl">${p.clase}</span></td><td>${fd(p.venc)}</td><td>${p.dias}</td><td>${nf(p.precio,2)}</td><td>${p.ant?pcTxt((p.precio/p.ant-1)*100):"—"}</td>
       <td>US$ 100 <small>precio US$ ${nf(p.usd,2)} al A3500</small></td><td>—</td><td>—</td><td><b>${nf(p.tir)}%</b> <small>en US$</small></td><td>—</td><td><small>${p.vol?"$ "+nf(p.vol/1e9,1)+" mil M":"—"}</small></td></tr>`; }); }
@@ -635,7 +692,7 @@ function pintarPesos(){
   $("#tabla-dual").innerHTML = ARS.dual.length ? hd+"</tbody>" : `<tbody><tr><td class="vacio">Sin duales con precio.</td></tr></tbody>`;
   $("#nota-dual").textContent = (ARS.tamar?`Pata TAMAR: con la TAMAR de bancos privados ya publicada hasta hoy y, desde ahí, suponiendo que se mantiene en ${nf(ARS.tamar)}% TNA (BCRA, ${fd(ARS.fTam)}). `:"")
     + `Pata CER: capital ajustado por CER contra el precio, en términos reales. Pata dollar linked: 100 dólares al A3500 (${nf(ARS.a3500)} del ${fd(ARS.fA35)}); en el dual TAMAR/dollar linked la pata TAMAR parte del A3500 de 3 días hábiles antes de la emisión como tipo de cambio inicial (aproximado). "Va ganando": la pata con mayor valor acumulado a hoy. Cálculo propio, estimado.`;
-  $("#nota-ars").textContent=`Liquidación a 24 hs: ${fd(ARS.liq)}. Inflación implícita: tasa fija dividida tasa real de las curvas ajustadas al mismo plazo.`
+  $("#nota-ars").textContent=`Liquidación a 24 hs: ${fd(ARS.liq)}. Inflación implícita: tasa fija dividida tasa real de las curvas ajustadas al mismo plazo. TAMAR: pago final estimado con la TAMAR publicada hasta hoy y, desde ahí, la actual${ARS.tamar?` (${nf(ARS.tamar)}% TNA)`:""}; la TNA es la equivalente en la convención de la TAMAR y se compara contra ella. TX28 y TX31: TIR real con sus cupones y amortizaciones.`
     + (ARS.sin.length?` Sin condiciones de emisión cargadas (no figuran en el historial de licitaciones): ${ARS.sin.join(", ")}.`:"");
 }
 // =================== SINTÉTICOS con futuros de dólar de A3 (precios de ajuste que guarda Spot&Futuros)
