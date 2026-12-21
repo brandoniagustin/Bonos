@@ -365,12 +365,16 @@ async function cierreAnterior(simbolos){
 }
 
 async function cargar(){
-  let [precios, rp] = await Promise.all([
+  let [precios, rp, bcraJ] = await Promise.all([
     byma().catch(()=>[]),
-    fetch("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais").then(r=>r.json()).catch(()=>[])
+    fetch("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais").then(r=>r.json()).catch(()=>[]),
+    fetch("/Spot-Futuros/data/bcra.json?v="+Date.now()).then(r=>r.json()).catch(()=>null)
   ]);
   if(!ESPECIES.some(([e])=>conPrecio(precios.find(x=>x.symbol===e)))) precios = await cierreAnterior(ESPECIES.map(([e])=>e));
   RP = (rp||[]).filter(x=>x.valor!=null).map(x=>[x.fecha.slice(0,10), +x.valor]).sort((a,b)=>a[0]<b[0]?-1:1);
+  // ArgentinaDatos publica el riesgo país con uno o dos días de demora: se suma el cierre preliminar que informan los diarios
+  const ultRP = RP.length ? RP[RP.length-1][0] : "";
+  ((bcraJ&&bcraJ.preliminar&&bcraJ.preliminar.riesgo)||[]).filter(x=>x[0]>ultRP).forEach(x=>RP.push([x[0], +x[1], true]));
   const liq = liquidacion();
   FILAS = ESPECIES.map(([s,k,ley]) => {
     const q = precios.find(x=>x.symbol===s); if(!q) return null;
@@ -393,7 +397,7 @@ function kpis(){
   let h="";
   if(RP.length){ const u=RP[RP.length-1], a=RP[RP.length-2];
     h += `<div class="kpi"><span class="n">Riesgo país</span><span class="s">EMBI Argentina</span><span class="v">${nf(u[1],0)} pb</span>
-      <span class="d"><span>${fc(u[0])}</span>${a?rpTxt(u[1]-a[1]):""}</span>${spark(RP.slice(-60).map(x=>x[1]))}</div>`; }
+      <span class="d"><span>${fc(u[0])}${u[2]?" · prelim.":""}</span>${a?rpTxt(u[1]-a[1]):""}</span>${spark(RP.slice(-60).map(x=>x[1]))}</div>`; }
   const k1 = (s, sub) => { const f=FILAS.find(x=>x.s===s); if(!f) return "";
     return `<div class="kpi"><span class="n">${s.replace(/D$/,"")}</span><span class="s">${sub}</span><span class="v">${nf(f.tir)}%</span>
       <span class="d"><span>TIR · US$ ${nf(f.precio)}</span>${f.ant?pcTxt((f.precio/f.ant-1)*100):""}</span><span class="d"><span>Duration ${nf(f.dm,1)} · paridad ${nf(f.paridad,1)}%</span></span></div>`; };
