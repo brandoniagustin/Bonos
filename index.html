@@ -178,7 +178,7 @@
 
   <section class="card">
     <h2>Bonares y Globales</h2>
-    <p class="bajada">Precio por cada 100 de valor nominal original. Paridad: precio más interés corrido sobre valor técnico. TIR y duration calculadas con los flujos de cada bono.</p>
+    <p class="bajada">Precio por cada 100 de valor nominal original. Paridad: precio (sucio, con interés corrido incluido) sobre valor técnico. TIR y duration calculadas con los flujos de cada bono.</p>
     <div class="scroll"><table id="tabla"></table></div>
     <p class="nota" id="nota"></p>
   </section>
@@ -283,7 +283,7 @@ function flujos(k, liq){
 }
 const anios = (a,b) => (new Date(b)-new Date(a))/864e5/365;
 function calcular(k, precio, liq){
-  const {cf, resid, corrido, prox, cupon} = flujos(k, liq), sucio = precio + corrido;
+  const {cf, resid, corrido, prox, cupon} = flujos(k, liq), sucio = precio;   // BYMA cotiza precio sucio (con el interés corrido incluido)
   const pv = r => cf.reduce((s,[f,v]) => s + v/Math.pow(1+r, anios(liq,f)), 0);
   let lo=-0.5, hi=3; for(let i=0;i<120;i++){ const m=(lo+hi)/2; if(pv(m)>sucio) lo=m; else hi=m; }
   const r=(lo+hi)/2, p=pv(r), mac=cf.reduce((s,[f,v]) => s + anios(liq,f)*v/Math.pow(1+r, anios(liq,f)), 0)/p;
@@ -455,7 +455,14 @@ window.addEventListener("resize", () => { curva(); riesgo(); if(ARS&&!$("#b-ars"
 let ARS=null;
 const API_BCRA="https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/";
 const BYMA="https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/";
-const restarHabiles=(f,n)=>{ const d=new Date(f+"T12:00:00"); let k=0; while(k<n){ d.setDate(d.getDate()-1); if(d.getDay()%6) k++; } return d.toISOString().slice(0,10); };
+// Fechas de emisión corregidas a mano cuando la ficha de BYMA trae otra (TZXM7: emitido el 20/05/2024, CER base del 06/05/2024)
+const EMIS_FIX={TZXM7:"2024-05-20"};
+// Feriados nacionales (y días no laborables con fines turísticos) para contar días hábiles
+const FERIADOS=new Set(("2024-01-01 2024-02-12 2024-02-13 2024-03-28 2024-03-29 2024-04-01 2024-04-02 2024-05-01 2024-06-17 2024-06-20 2024-06-21 2024-07-09 2024-10-11 2024-11-18 2024-12-25 "
+ +"2025-01-01 2025-03-03 2025-03-04 2025-03-24 2025-04-02 2025-04-17 2025-04-18 2025-05-01 2025-05-02 2025-06-16 2025-06-20 2025-07-09 2025-08-15 2025-11-21 2025-11-24 2025-12-08 2025-12-25 "
+ +"2026-01-01 2026-02-16 2026-02-17 2026-03-23 2026-03-24 2026-04-02 2026-04-03 2026-05-01 2026-05-25 2026-06-15 2026-07-09 2026-07-10 2026-08-17 2026-10-12 2026-11-23 2026-12-07 2026-12-08 2026-12-25 "
+ +"2027-01-01 2027-02-08 2027-02-09 2027-03-24 2027-03-25 2027-03-26 2027-04-02 2027-05-25 2027-06-21 2027-07-09 2027-08-16 2027-10-11 2027-11-22 2027-12-08 2027-12-25").split(" "));
+const restarHabiles=(f,n)=>{ const d=new Date(f+"T12:00:00"); let k=0; while(k<n){ d.setDate(d.getDate()-1); if(d.getDay()%6 && !FERIADOS.has(d.toISOString().slice(0,10))) k++; } return d.toISOString().slice(0,10); };
 const meses30=(a,b)=>{ const [y1,m1,d1]=a.split("-").map(Number), [y2,m2,d2]=b.split("-").map(Number); return (y2-y1)*12+(m2-m1)+(Math.min(d2,30)-Math.min(d1,30))/30; };
 async function bymaLista(ep){ const out=[]; for(let pg=1;pg<=4;pg++){ const j=await fetch(BYMA+ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({excludeZeroPxAndQty:false,T2:false,T1:true,T0:false,page_number:pg})}).then(r=>r.json()).catch(()=>({}));
   out.push(...(j.data||[])); if(!j.content||pg>=(j.content.page_count||1)) break; } return out; }
@@ -496,7 +503,7 @@ async function cargarPesos(){
       const pago=100*Math.pow(1+tem, meses30(emis, venc)), g=pago/precio;
       ARS.tf.push({...base, clase:/^S/.test(q.symbol)?"LECAP":"BONCAP", emis, tem:tem*100, pago, tna:(g-1)*365/dias*100, tem_m:(Math.pow(g,30/dias)-1)*100, tirea:(Math.pow(g,365/dias)-1)*100});
     } else {
-      let emis = e && e.emis; if(!emis){ const f=await ficha(q.symbol); emis=(f.fechaEmision||"").slice(0,10); }
+      let emis = EMIS_FIX[q.symbol] || (e && e.emis); if(!emis){ const f=await ficha(q.symbol); emis=(f.fechaEmision||"").slice(0,10); }
       const cb = emis && cer(restarHabiles(emis,10)), cr = cer(restarHabiles(liq,10));
       if(!cb || !cr){ ARS.sin.push(q.symbol); continue; }
       const adj=100*cr/cb;
@@ -647,12 +654,14 @@ const sinteticos = () => SIN_P || (SIN_P = (async () => {
   const comp = (B,dd,f,campo,nom,d) => B && Math.abs(dd)<=20 ? {s:B.s, v:B[campo]} : f ? {s:"curva "+nom, v:f(d)} : null;
   SIN = {fecha, spot:F.length?F[0].spot:null, filas: F.map(f => {
     const d = Math.round((new Date(f.vencimiento)-new Date(liq))/864e5); if(d<5) return null;
-    const gF = f.precio/f.spot, dev = anual(gF,d), devTna = (gF-1)*365/d*100;
+    // la devaluación se mide desde el día del precio del futuro y del A3500 (no desde la liquidación de los bonos)
+    const dF = Math.max(1, Math.round((new Date(f.vencimiento)-new Date(fecha))/864e5));
+    const gF = f.precio/f.spot, dev = anual(gF,dF), devTna = (gF-1)*365/dF*100;
     const L = cerca(ARS.tf,d), K = cerca(LL,d);
-    const usd = L ? anual(Math.pow(1+L.tirea/100,d/365)/gF, d) : null;
-    const ars = K ? anual(Math.pow(1+K.tir/100,d/365)*gF, d) : null;
+    const usd = L ? ((1+L.tirea/100)/(1+dev/100)-1)*100 : null;
+    const ars = K ? ((1+K.tir/100)*(1+dev/100)-1)*100 : null;
     const dL = L ? L.dias-d : null, dK = K ? K.dias-d : null;
-    return {c:f.contrato.replace("DLR/",""), venc:f.vencimiento, d, fut:f.precio, oi:f.interesAbierto, vol:f.volumen, dev, devTna, devDir:(gF-1)*100, L, K, usd, ars, dL, dK,
+    return {c:f.contrato.replace("DLR/",""), venc:f.vencimiento, d, dF, fut:f.precio, oi:f.interesAbierto, vol:f.volumen, dev, devTna, devDir:(gF-1)*100, L, K, usd, ars, dL, dK,
       cK: comp(K,dK,fK,"tir","LELINK",d), cL: comp(L,dL,fL,"tirea","LECAP",d)};
   }).filter(Boolean)};
   pintarSint();
@@ -743,7 +752,9 @@ function calcCalcular(){
   const C=CALC, R=SIN.filas, LL=ARS.dl.filter(p=>p.clase!=="Dual TAMAR/DL");
   const r=R.find(x=>x.c===C.c), L=ARS.tf.find(p=>p.s===C.l), K=LL.find(p=>p.s===C.k);
   if(!r||!L||!K||!(C.spot>0&&C.fut>0&&C.pl>0&&C.pk>0)){ $("#calc-out").innerHTML='<div class="box">Completá los cuatro precios.</div>'; return; }
-  const d=r.d, an=(g,t)=>(Math.pow(g,365/t)-1)*100, gF=C.fut/C.spot;
+  // días del futuro: desde la fecha del A3500 usado (el del cierre, o hoy si se cargó otro A3500)
+  const hoyBA=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Argentina/Buenos_Aires"}).format(new Date());
+  const d=Math.max(1,Math.round((new Date(r.venc)-new Date(C.spot===SIN.spot?SIN.fecha:hoyBA))/864e5)), an=(g,t)=>(Math.pow(g,365/t)-1)*100, gF=C.fut/C.spot;
   const tL=an(L.pago/C.pl, L.dias), tK=an(100*C.spot/C.pk, K.dias), dev=an(gF,d);
   const gL=Math.pow(1+tL/100,d/365), gK=Math.pow(1+tK/100,d/365);
   const usd=an(gL/gF,d), ars=an(gK*gF,d);
@@ -751,7 +762,7 @@ function calcCalcular(){
   const Feq=C.spot*gL/gK, tLeq=an(gK*gF,d), tKeq=an(gL/gF,d);
   const PLeq=L.pago/Math.pow(1+tLeq/100,L.dias/365), PKeq=100*C.spot/Math.pow(1+tKeq/100,K.dias/365);
   const sp=v=>`<span class="${v>0?"up":"down"}">${v>0?"+":"−"}${nf(Math.abs(v))} pp</span>`, vs=(a,b)=>`${a>b?"+":"−"}${nf(Math.abs(a/b-1)*100)}%`;
-  const descL=L.dias-d, descK=K.dias-d, desc=v=>v===0?"mismo día":(v>0?"+":"−")+Math.abs(v)+" días";
+  const descL=L.dias-r.d, descK=K.dias-r.d, desc=v=>v===0?"mismo día":(v>0?"+":"−")+Math.abs(v)+" días";
   const gana = C.fut>Feq ? `El futuro está <b>${vs(C.fut,Feq)}</b> por encima del equilibrio: conviene el <b>pesos sintético</b> (LELINK + venta del futuro) antes que la LECAP.`
     : C.fut<Feq ? `El futuro está <b>${vs(C.fut,Feq)}</b> por debajo del equilibrio: conviene el <b>dólar sintético</b> (LECAP + compra del futuro) antes que la LELINK.` : `El futuro está justo en el equilibrio.`;
   $("#calc-out").innerHTML =
